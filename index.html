@@ -1,1 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b3d2e">
+<title>GESTION CRÉDIT PRO</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
 
+<!-- ÉCRAN AUTH -->
+<section id="view-auth" class="view">
+  <div class="auth-card">
+    <h1>GESTION CRÉDIT PRO</h1>
+    <p class="muted">Crédit · Dettes · Remboursements · RDC</p>
+    <div id="auth-status" class="status"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="login">Connexion</button>
+      <button class="tab" data-tab="register">Inscription</button>
+    </div>
+    <form id="form-login" class="auth-form">
+      <input name="telephone" placeholder="Téléphone" required>
+      <input name="password" type="password" placeholder="Mot de passe" required>
+      <button class="btn primary" type="submit">Se connecter</button>
+    </form>
+    <form id="form-register" class="auth-form hidden">
+      <input name="nom" placeholder="Nom du commerce" required>
+      <input name="telephone" placeholder="Téléphone" required>
+      <input name="password" type="password" placeholder="Mot de passe" required minlength="4">
+      <button class="btn primary" type="submit">Créer mon compte</button>
+    </form>
+  </div>
+</section>
+
+<!-- APP -->
+<section id="view-app" class="view hidden">
+  <header class="topbar">
+    <div>
+      <strong id="top-nom">—</strong>
+      <small id="top-abonnement" class="muted"></small>
+    </div>
+    <button id="btn-logout" class="btn ghost">Déconnexion</button>
+  </header>
+
+  <nav class="bottomnav">
+    <button data-view="dashboard" class="nav active">📊<span>Tableau</span></button>
+    <button data-view="clients" class="nav">👥<span>Clients</span></button>
+    <button data-view="remboursement" class="nav">💵<span>Rembourser</span></button>
+    <button data-view="abonnement" class="nav">💳<span>Abonnement</span></button>
+  </nav>
+
+  <main id="main">
+    <!-- DASHBOARD -->
+    <div id="view-dashboard" class="panel">
+      <h2>Tableau de bord</h2>
+      <div id="dash-grid" class="grid"></div>
+    </div>
+
+    <!-- CLIENTS -->
+    <div id="view-clients" class="panel hidden">
+      <div class="row-between">
+        <h2>Clients</h2>
+        <button class="btn primary" id="btn-new-client">+ Nouveau client</button>
+      </div>
+      <input id="search-client" placeholder="Rechercher un client..." class="input">
+      <div id="clients-list" class="list"></div>
+    </div>
+
+    <!-- FICHE CLIENT -->
+    <div id="view-fiche" class="panel hidden">
+      <button class="btn ghost" id="btn-back-clients">← Retour</button>
+      <h2 id="fiche-nom">—</h2>
+      <p class="muted" id="fiche-tel"></p>
+      <div class="row-between">
+        <h3>Produits à crédit</h3>
+        <button class="btn primary" id="btn-add-dette">+ Ajouter produit</button>
+      </div>
+      <div id="dettes-list" class="list"></div>
+      <h3>Historique des remboursements</h3>
+      <div id="histo-list" class="list"></div>
+    </div>
+
+    <!-- REMBOURSEMENT -->
+    <div id="view-remboursement" class="panel hidden">
+      <h2>Remboursement</h2>
+      <input id="search-client-remb" placeholder="Rechercher un client..." class="input">
+      <div id="remb-clients-list" class="list"></div>
+      <div id="remb-form" class="hidden">
+        <h3 id="remb-client-nom"></h3>
+        <div id="remb-dettes-list"></div>
+        <div class="totaux" id="remb-totaux"></div>
+        <button class="btn success" id="btn-confirmer-remb">CONFIRMER LE REMBOURSEMENT</button>
+      </div>
+    </div>
+
+    <!-- ABONNEMENT -->
+    <div id="view-abonnement" class="panel hidden">
+      <h2>Abonnement</h2>
+      <div id="abo-statut" class="card"></div>
+      <h3>Formules</h3>
+      <div id="abo-formules" class="grid"></div>
+      <h3>Demande d'abonnement</h3>
+      <form id="form-abo" class="form-vertical">
+        <select name="formule" required></select>
+        <select name="moyen" required>
+          <option value="Airtel Money">Airtel Money</option>
+          <option value="Orange Money">Orange Money</option>
+        </select>
+        <input name="reference" placeholder="Référence de transaction" required>
+        <input name="preuve" placeholder="URL/capture preuve (optionnel)">
+        <button class="btn primary" type="submit">Envoyer la demande</button>
+      </form>
+      <h3>Mes demandes</h3>
+      <div id="mes-demandes" class="list"></div>
+    </div>
+
+    <!-- ADMIN -->
+    <div id="view-admin" class="panel hidden">
+      <h2>Espace Administrateur</h2>
+      <div class="row-between">
+        <h3>Commerçants</h3>
+        <div id="revenus" class="muted"></div>
+      </div>
+      <div id="admin-commercants" class="list"></div>
+      <h3>Paiements en attente</h3>
+      <div id="admin-paiements" class="list"></div>
+      <h3>Modifier les tarifs</h3>
+      <div id="admin-tarifs" class="list"></div>
+    </div>
+  </main>
+</section>
+
+<!-- MODALS -->
+<div id="modal" class="modal hidden"><div class="modal-content" id="modal-content"></div></div>
+
+</div>
+<script src="js/db-local.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/app.js"></script>
+</body>
+  </html>
