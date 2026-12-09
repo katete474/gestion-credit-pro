@@ -2,7 +2,7 @@
 /* ==========================================
    GESTION CRÉDIT PRO
    Authentification anonyme + Code PIN
-   VERSION CORRIGÉE
+   NAVIGATION CORRIGÉE
    ========================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -54,7 +54,7 @@ const pinButton = $("btn-pin");
 const pinMessage = $("pin-message");
 const pinError = $("pin-error");
 
-/* 3. AFFICHAGE CORRIGÉ DES ÉCRANS */
+/* 3. AFFICHAGE DES ÉCRANS */
 
 function afficherVue(vue) {
   [vuePin, vueSetup, vueApp].forEach(element => {
@@ -76,7 +76,7 @@ function messageErreur(message) {
   }
 }
 
-/* 4. CRÉATION D'UNE EMPREINTE DU PIN */
+/* 4. EMPREINTE DU PIN */
 
 async function calculerHash(pin, sel) {
   const cle = await crypto.subtle.importKey(
@@ -105,7 +105,9 @@ async function calculerHash(pin, sel) {
 
 async function initialiser() {
   try {
-    pinMessage.textContent = "Connexion sécurisée...";
+    if (pinMessage) {
+      pinMessage.textContent = "Connexion sécurisée...";
+    }
 
     const resultat = await signInAnonymously(auth);
     uid = resultat.user.uid;
@@ -121,14 +123,18 @@ async function initialiser() {
       if (!stockage) {
         pinEnCreation = true;
         afficherVue(vuePin);
+
         pinMessage.textContent =
           "Définissez votre code PIN sur cet appareil";
+
         pinConfirm.classList.remove("hidden");
         pinConfirm.hidden = false;
       } else {
         pinEnCreation = false;
         afficherVue(vuePin);
+
         pinMessage.textContent = "Entrez votre code PIN";
+
         pinConfirm.classList.add("hidden");
         pinConfirm.hidden = true;
       }
@@ -136,15 +142,20 @@ async function initialiser() {
     } else {
       pinEnCreation = true;
       afficherVue(vuePin);
+
       pinMessage.textContent = "Créez votre code PIN";
+
       pinConfirm.classList.remove("hidden");
       pinConfirm.hidden = false;
     }
 
   } catch (erreur) {
-    console.error(erreur);
+    console.error("Erreur Firebase :", erreur);
+
     afficherVue(vuePin);
+
     pinMessage.textContent = "Connexion impossible";
+
     messageErreur(
       "Vérifiez Internet et les règles de sécurité Firebase."
     );
@@ -215,14 +226,12 @@ async function verifierPin() {
         const sel = crypto.getRandomValues(new Uint8Array(16));
         const hash = await calculerHash(pin, sel);
 
-        const donnees = {
-          hash: hash,
-          salt: Array.from(sel)
-        };
-
         localStorage.setItem(
           "gcp_pin_" + uid,
-          JSON.stringify(donnees)
+          JSON.stringify({
+            hash: hash,
+            salt: Array.from(sel)
+          })
         );
 
         ouvrirApplication();
@@ -284,13 +293,60 @@ $("form-setup").addEventListener("submit", async event => {
     await creerCommercant(pin);
   } catch (erreur) {
     console.error(erreur);
+
     alert(
       "Impossible d'enregistrer le commerce. Vérifiez les règles Firebase."
     );
   }
 });
 
-/* 9. OUVERTURE DE L'APPLICATION */
+/* 9. GESTION DES PANNEAUX */
+
+function afficherPanneau(cible) {
+  if (!cible) return;
+
+  document.querySelectorAll(".panel").forEach(panel => {
+    panel.hidden = true;
+    panel.classList.add("hidden");
+  });
+
+  const panneau = $("panel-" + cible);
+
+  if (panneau) {
+    panneau.hidden = false;
+    panneau.classList.remove("hidden");
+  } else {
+    console.error("Panneau introuvable :", "panel-" + cible);
+  }
+
+  document.querySelectorAll("button[data-view]").forEach(bouton => {
+    bouton.classList.toggle(
+      "active",
+      bouton.dataset.view === cible
+    );
+  });
+}
+
+/* 10. NAVIGATION CORRIGÉE */
+
+function chargerNavigation() {
+  const boutons = document.querySelectorAll(
+    "nav button[data-view], .bottomnav button[data-view]"
+  );
+
+  boutons.forEach(bouton => {
+    bouton.onclick = event => {
+      event.preventDefault();
+
+      const cible = bouton.dataset.view;
+      afficherPanneau(cible);
+    };
+  });
+
+  afficherPanneau("dashboard");
+}
+
+/* 11. OUVERTURE DE L'APPLICATION */
 
 function ouvrirApplication() {
   afficherVue(vueApp);
@@ -307,7 +363,7 @@ function ouvrirApplication() {
   chargerNavigation();
 }
 
-/* 10. VERROUILLAGE */
+/* 12. VERROUILLAGE */
 
 $("btn-lock").addEventListener("click", () => {
   pinEnCreation = false;
@@ -322,32 +378,10 @@ $("btn-lock").addEventListener("click", () => {
   afficherVue(vuePin);
 });
 
-/* 11. NAVIGATION */
-
-function chargerNavigation() {
-  document.querySelectorAll(".bottomnav button").forEach(bouton => {
-    bouton.onclick = () => {
-      const cible = bouton.dataset.view;
-
-      document.querySelectorAll(".panel").forEach(panel => {
-        panel.hidden = true;
-        panel.classList.add("hidden");
-      });
-
-      const panneau = $("view-" + cible);
-
-      if (panneau) {
-        panneau.hidden = false;
-        panneau.classList.remove("hidden");
-      }
-    };
-  });
-}
-
-/* 12. BOUTON PIN */
+/* 13. BOUTON PIN */
 
 pinButton.addEventListener("click", verifierPin);
 
-/* 13. DÉMARRAGE */
+/* 14. DÉMARRAGE */
 
 initialiser();
