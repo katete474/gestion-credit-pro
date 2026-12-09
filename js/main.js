@@ -1,5 +1,3 @@
-JavaScript
-
 /* =========================================================
    GESTION CRÉDIT PRO
    Version intégrée : clients, dettes, remboursements,
