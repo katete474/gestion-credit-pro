@@ -1,8 +1,8 @@
-JavaScript
 
 /* ==========================================
    GESTION CRÉDIT PRO
    Authentification anonyme + Code PIN
+   VERSION CORRIGÉE
    ========================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -54,18 +54,26 @@ const pinButton = $("btn-pin");
 const pinMessage = $("pin-message");
 const pinError = $("pin-error");
 
-/* 3. AFFICHAGE DES ÉCRANS */
+/* 3. AFFICHAGE CORRIGÉ DES ÉCRANS */
 
 function afficherVue(vue) {
   [vuePin, vueSetup, vueApp].forEach(element => {
-    element.classList.add("hidden");
+    if (element) {
+      element.hidden = true;
+      element.classList.add("hidden");
+    }
   });
 
-  vue.classList.remove("hidden");
+  if (vue) {
+    vue.hidden = false;
+    vue.classList.remove("hidden");
+  }
 }
 
 function messageErreur(message) {
-  pinError.textContent = message;
+  if (pinError) {
+    pinError.textContent = message;
+  }
 }
 
 /* 4. CRÉATION D'UNE EMPREINTE DU PIN */
@@ -116,11 +124,13 @@ async function initialiser() {
         pinMessage.textContent =
           "Définissez votre code PIN sur cet appareil";
         pinConfirm.classList.remove("hidden");
+        pinConfirm.hidden = false;
       } else {
         pinEnCreation = false;
         afficherVue(vuePin);
         pinMessage.textContent = "Entrez votre code PIN";
         pinConfirm.classList.add("hidden");
+        pinConfirm.hidden = true;
       }
 
     } else {
@@ -128,6 +138,7 @@ async function initialiser() {
       afficherVue(vuePin);
       pinMessage.textContent = "Créez votre code PIN";
       pinConfirm.classList.remove("hidden");
+      pinConfirm.hidden = false;
     }
 
   } catch (erreur) {
@@ -143,8 +154,10 @@ async function initialiser() {
 /* 6. CRÉATION DU COMMERÇANT */
 
 async function creerCommercant(pin) {
-  const nom = $("form-setup").elements.nom.value.trim();
-  const telephone = $("form-setup").elements.telephone.value.trim();
+  const formulaire = $("form-setup");
+
+  const nom = formulaire.elements.nom.value.trim();
+  const telephone = formulaire.elements.telephone.value.trim();
 
   if (!nom) {
     alert("Veuillez saisir le nom de votre commerce.");
@@ -213,6 +226,7 @@ async function verifierPin() {
         );
 
         ouvrirApplication();
+
       } else {
         afficherVue(vueSetup);
       }
@@ -228,6 +242,7 @@ async function verifierPin() {
     }
 
     const donnees = JSON.parse(stockage);
+
     const hash = await calculerHash(
       pin,
       new Uint8Array(donnees.salt)
@@ -257,8 +272,10 @@ $("form-setup").addEventListener("submit", async event => {
 
   const pin = pinInput.value.trim();
 
-  if (!/^\d{4,6}$/.test(pin) ||
-      pin !== pinConfirm.value.trim()) {
+  if (
+    !/^\d{4,6}$/.test(pin) ||
+    pin !== pinConfirm.value.trim()
+  ) {
     alert("Vérifiez votre code PIN.");
     return;
   }
@@ -267,7 +284,9 @@ $("form-setup").addEventListener("submit", async event => {
     await creerCommercant(pin);
   } catch (erreur) {
     console.error(erreur);
-    alert("Impossible d'enregistrer le commerce. Vérifiez les règles Firebase.");
+    alert(
+      "Impossible d'enregistrer le commerce. Vérifiez les règles Firebase."
+    );
   }
 });
 
@@ -292,9 +311,14 @@ function ouvrirApplication() {
 
 $("btn-lock").addEventListener("click", () => {
   pinEnCreation = false;
+
   pinMessage.textContent = "Entrez votre code PIN";
+
   pinConfirm.classList.add("hidden");
+  pinConfirm.hidden = true;
+
   pinInput.value = "";
+
   afficherVue(vuePin);
 });
 
@@ -306,12 +330,14 @@ function chargerNavigation() {
       const cible = bouton.dataset.view;
 
       document.querySelectorAll(".panel").forEach(panel => {
+        panel.hidden = true;
         panel.classList.add("hidden");
       });
 
       const panneau = $("view-" + cible);
 
       if (panneau) {
+        panneau.hidden = false;
         panneau.classList.remove("hidden");
       }
     };
