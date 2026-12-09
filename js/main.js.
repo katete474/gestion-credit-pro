@@ -1,1 +1,194 @@
 
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {
+  getAuth,
+  signInAnonymously,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+// 1. CONFIGURATION FIREBASE
+// Remplacez ces valeurs par celles de votre application Firebase.
+const firebaseConfig = {
+  apiKey: "VOTRE_API_KEY",
+  authDomain: "gagne-avec-ton-intelligence.firebaseapp.com",
+  projectId: "gagne-avec-ton-intelligence",
+  storageBucket: "gagne-avec-ton-intelligence.firebasestorage.app",
+  messagingSenderId: "VOTRE_MESSAGING_SENDER_ID",
+  appId: "VOTRE_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let uid = null;
+let commercant = null;
+
+// 2. ÉLÉMENTS DE L'INTERFACE
+const pinInput = document.getElementById("pin-input");
+const pinConfirm = document.getElementById("pin-confirm");
+const pinButton = document.getElementById("btn-pin");
+const pinMessage = document.getElementById("pin-message");
+const pinError = document.getElementById("pin-error");
+
+const viewPin = document.getElementById("view-pin");
+const viewSetup = document.getElementById("view-setup");
+const viewApp = document.getElementById("view-app");
+
+let premiereUtilisation = false;
+
+// 3. AFFICHAGE
+function afficherVue(vue) {
+  [viewPin, viewSetup, viewApp].forEach(v => {
+    v.classList.add("hidden");
+  });
+  vue.classList.remove("hidden");
+}
+
+// 4. AUTHENTIFICATION ANONYME
+async function initialiser() {
+  pinMessage.textContent = "Connexion sécurisée...";
+  try {
+    const resultat = await signInAnonymously(auth);
+    uid = resultat.user.uid;
+
+    const reference = doc(db, "commercants", uid);
+    const resultatDoc = await getDoc(reference);
+
+    if (resultatDoc.exists()) {
+      commercant = resultatDoc.data();
+      premiereUtilisation = false;
+      pinMessage.textContent = "Entrez votre code PIN";
+      pinConfirm.classList.add("hidden");
+    } else {
+      premiereUtilisation = true;
+      pinMessage.textContent = "Créez votre code PIN";
+      pinConfirm.classList.remove("hidden");
+    }
+
+    afficherVue(viewPin);
+  } catch (erreur) {
+    console.error(erreur);
+    pinError.textContent =
+      "Impossible de se connecter. Vérifiez votre connexion Internet et Firebase.";
+  }
+}
+
+// 5. PROTECTION DU CODE PIN
+async function verifierPIN() {
+  pinError.textContent = "";
+
+  const pin = pinInput.value.trim();
+
+  if (!/^\d{4,6}$/.test(pin)) {
+    pinError.textContent = "Le PIN doit contenir 4 à 6 chiffres.";
+    return;
+  }
+
+  if (premiereUtilisation) {
+    const confirmation = pinConfirm.value.trim();
+
+    if (pin !== confirmation) {
+      pinError.textContent = "Les deux codes PIN ne correspondent pas.";
+      return;
+    }
+
+    const nom = prompt("Entrez le nom de votre commerce :");
+
+    if (!nom || !nom.trim()) {
+      pinError.textContent = "Le nom du commerce est obligatoire.";
+      return;
+    }
+
+    // Le PIN est protégé par dérivation cryptographique.
+    const sel = crypto.getRandomValues(new Uint8Array(16));
+    const deriveur = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(pin),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+
+    const empreinte = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: sel,
+        iterations: 100000,
+        hash: "SHA-256"
+      },
+      deriveur,
+      256
+    );
+
+    const reference = doc(db, "commercants", uid);
+
+    await setDoc(reference, {
+      uid: uid,
+      nom: nom.trim(),
+      dateCreation: serverTimestamp(),
+      statut: "essai",
+      pinHash: Array.from(new Uint8Array(empreinte)),
+      pinSalt: Array.from(sel)
+    });
+
+    commercant = {
+      nom: nom.trim(),
+      statut: "essai"
+    };
+
+    ouvrirApplication();
+  } else {
+    pinError.textContent =
+      "La vérification du PIN sera activée après la configuration du stockage sécurisé.";
+  }
+}
+
+// 6. OUVERTURE DE L'APPLICATION
+function ouvrirApplication() {
+  afficherVue(viewApp);
+
+  document.getElementById("top-nom").textContent =
+    commercant.nom || "Mon commerce";
+
+  document.getElementById("top-abonnement").textContent =
+    "Essai gratuit";
+
+  pinInput.value = "";
+  pinConfirm.value = "";
+}
+
+// 7. VERROUILLAGE
+document.getElementById("btn-lock").addEventListener("click", () => {
+  pinMessage.textContent = "Entrez votre code PIN";
+  pinConfirm.classList.add("hidden");
+  premiereUtilisation = false;
+  afficherVue(viewPin);
+});
+
+// 8. BOUTON PIN
+pinButton.addEventListener("click", verifierPIN);
+
+// 9. NAVIGATION
+document.querySelectorAll(".bottomnav button").forEach(bouton => {
+  bouton.addEventListener("click", () => {
+    const cible = bouton.dataset.view;
+
+    document.querySelectorAll(".panel").forEach(panel => {
+      panel.classList.add("hidden");
+    });
+
+    document.getElementById("view-" + cible)?.classList.remove("hidden");
+  });
+});
+
+// 10. DÉMARRAGE
+initialiser();
