@@ -51,6 +51,14 @@
     .hidden { display: none; }
     .message { color: #b42318; }
     .muted { color: #667085; font-size: 14px; }
+    .payment-box {
+      border: 1px solid #ccd3dc;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 15px;
+      margin: 18px 0;
+    }
+    .payment-box h3 { color: #123c69; }
   </style>
 </head>
 <body>
@@ -75,6 +83,29 @@
     <p>Administrateur connecté</p>
     <button id="refreshBtn">Actualiser les demandes</button>
     <button id="logoutBtn" class="secondary">Déconnexion</button>
+
+    <div class="payment-box">
+      <h2>Coordonnées de paiement</h2>
+      <p class="muted">
+        Modifiez ici les numéros auxquels les commerçants doivent envoyer
+        leur paiement d'abonnement.
+      </p>
+
+      <label for="beneficiaire">Nom du bénéficiaire</label>
+      <input id="beneficiaire" type="text"
+        value="ALBERT KATETE KABANGO">
+
+      <label for="numeroOrange">Numéro Orange Money</label>
+      <input id="numeroOrange" type="tel"
+        value="0985699830">
+
+      <label for="numeroAirtel">Numéro Airtel Money</label>
+      <input id="numeroAirtel" type="tel"
+        value="0895356974">
+
+      <button id="savePaymentBtn">Enregistrer les coordonnées</button>
+      <p id="paymentMessage" class="message"></p>
+    </div>
 
     <h2>Commerçants et abonnements</h2>
     <div id="merchantList">Chargement...</div>
