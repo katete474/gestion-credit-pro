@@ -14,6 +14,8 @@ import {
   collection,
   doc,
   getDocs,
+  getDoc,
+  setDoc,
   updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -35,9 +37,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
-provider.setCustomParameters({
-  prompt: "select_account"
-});
+provider.setCustomParameters({ prompt: "select_account" });
 
 const $ = id => document.getElementById(id);
 
@@ -51,18 +51,28 @@ const logoutBtn = $("logoutBtn");
 const refreshBtn = $("refreshBtn");
 const merchantList = $("merchantList");
 
-// Préparer l'écran de connexion Google
+const beneficiaire = $("beneficiaire");
+const numeroOrange = $("numeroOrange");
+const numeroAirtel = $("numeroAirtel");
+const savePaymentBtn = $("savePaymentBtn");
+const paymentMessage = $("paymentMessage");
+
+const paymentRef = doc(db, "parametres", "paiements");
+
 if (emailInput) emailInput.style.display = "none";
 if (passwordInput) passwordInput.style.display = "none";
-
-if (loginBtn) {
-  loginBtn.textContent = "Se connecter avec Google";
-}
+if (loginBtn) loginBtn.textContent = "Se connecter avec Google";
 
 function afficherMessage(texte, erreur = false) {
   if (!loginMessage) return;
   loginMessage.textContent = texte;
   loginMessage.style.color = erreur ? "#c62828" : "#16803c";
+}
+
+function afficherMessagePaiement(texte, erreur = false) {
+  if (!paymentMessage) return;
+  paymentMessage.textContent = texte;
+  paymentMessage.style.color = erreur ? "#c62828" : "#16803c";
 }
 
 function afficherConnexion() {
@@ -87,9 +97,7 @@ function securiser(texte) {
 
 function dateTexte(date) {
   if (!date) return "Date non disponible";
-
   const d = date.toDate ? date.toDate() : new Date(date);
-
   return isNaN(d.getTime())
     ? "Date inconnue"
     : d.toLocaleString("fr-FR");
@@ -102,11 +110,11 @@ function expliquerErreur(error) {
 
   const erreurs = {
     "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la connexion.",
-    "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pop-up.",
+    "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google.",
     "auth/unauthorized-domain": "Le domaine GitHub Pages n'est pas autorisé dans Firebase.",
     "auth/operation-not-allowed": "La connexion Google n'est pas activée dans Firebase.",
     "auth/network-request-failed": "Vérifiez votre connexion Internet.",
-    "permission-denied": "Accès refusé par Firestore. Vérifiez les règles de sécurité."
+    "permission-denied": "Accès refusé par les règles de sécurité Firestore."
   };
 
   return erreurs[code] ||
@@ -114,7 +122,7 @@ function expliquerErreur(error) {
     (error?.message || "Erreur inconnue");
 }
 
-// CONNEXION AVEC GOOGLE
+// CONNEXION GOOGLE
 loginBtn?.addEventListener("click", async () => {
   loginBtn.disabled = true;
   afficherMessage("Ouverture de la connexion Google...");
@@ -125,19 +133,76 @@ loginBtn?.addEventListener("click", async () => {
 
     if (email !== ADMIN_EMAIL) {
       await signOut(auth);
-      afficherMessage(
-        "Accès refusé. Utilisez le compte Google administrateur autorisé.",
-        true
-      );
+      afficherMessage("Accès refusé. Utilisez le compte administrateur autorisé.", true);
       return;
     }
 
     afficherMessage("Connexion Google réussie.");
-
   } catch (error) {
     afficherMessage(expliquerErreur(error), true);
   } finally {
     loginBtn.disabled = false;
+  }
+});
+
+// CHARGER LES COORDONNÉES DE PAIEMENT
+async function chargerCoordonneesPaiement() {
+  afficherMessagePaiement("Chargement des coordonnées...");
+
+  try {
+    const resultat = await getDoc(paymentRef);
+
+    if (resultat.exists()) {
+      const donnees = resultat.data();
+
+      beneficiaire.value = donnees.beneficiaire || "ALBERT KATETE KABANGO";
+      numeroOrange.value = donnees.orange || "0985699830";
+      numeroAirtel.value = donnees.airtel || "0895356974";
+    } else {
+      beneficiaire.value = "ALBERT KATETE KABANGO";
+      numeroOrange.value = "0985699830";
+      numeroAirtel.value = "0895356974";
+    }
+
+    afficherMessagePaiement("Coordonnées chargées.");
+  } catch (error) {
+    afficherMessagePaiement(expliquerErreur(error), true);
+  }
+}
+
+// ENREGISTRER OU MODIFIER LES COORDONNÉES
+savePaymentBtn?.addEventListener("click", async () => {
+  const nom = beneficiaire.value.trim();
+  const orange = numeroOrange.value.trim();
+  const airtel = numeroAirtel.value.trim();
+
+  if (!nom || !orange || !airtel) {
+    afficherMessagePaiement("Veuillez remplir les trois champs.", true);
+    return;
+  }
+
+  if (!/^[0-9+\s()-]{8,20}$/.test(orange) ||
+      !/^[0-9+\s()-]{8,20}$/.test(airtel)) {
+    afficherMessagePaiement("Vérifiez le format des deux numéros.", true);
+    return;
+  }
+
+  savePaymentBtn.disabled = true;
+  afficherMessagePaiement("Enregistrement en cours...");
+
+  try {
+    await setDoc(paymentRef, {
+      beneficiaire: nom,
+      orange: orange,
+      airtel: airtel,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+
+    afficherMessagePaiement("Coordonnées enregistrées avec succès.");
+  } catch (error) {
+    afficherMessagePaiement(expliquerErreur(error), true);
+  } finally {
+    savePaymentBtn.disabled = false;
   }
 });
 
@@ -152,12 +217,11 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
-// CHARGEMENT DES COMMERCANTS
+// CHARGER LES COMMERCANTS
 async function chargerCommercants() {
   if (!merchantList) return;
 
-  merchantList.textContent =
-    "Chargement des commerçants et abonnements...";
+  merchantList.textContent = "Chargement des commerçants et abonnements...";
 
   try {
     const resultat = await getDocs(collection(db, "commercants"));
@@ -243,20 +307,18 @@ async function chargerCommercants() {
 
           zoneDemandes.appendChild(bloc);
         }
-
       } catch (error) {
         console.error(error);
         zoneDemandes.textContent =
           "Erreur de lecture des demandes : " + error.message;
       }
     }
-
   } catch (error) {
     merchantList.textContent = expliquerErreur(error);
   }
 }
 
-// VALIDATION OU REFUS D'UN ABONNEMENT
+// VALIDER OU REFUSER UN ABONNEMENT
 async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   const action = accepter ? "valider" : "refuser";
 
@@ -283,9 +345,7 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
       }
 
       const debut = new Date();
-      const fin = new Date(
-        debut.getTime() + duree * 24 * 60 * 60 * 1000
-      );
+      const fin = new Date(debut.getTime() + duree * 24 * 60 * 60 * 1000);
 
       await updateDoc(doc(db, "commercants", uid), {
         statut: "actif",
@@ -299,7 +359,6 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
       });
 
       alert("Paiement validé. Le commerce est marqué actif.");
-
     } else {
       await updateDoc(demandeRef, {
         status: "refuse",
@@ -310,15 +369,16 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
     }
 
     await chargerCommercants();
-
   } catch (error) {
     alert(expliquerErreur(error));
     bouton.disabled = false;
   }
 }
 
-// ACTUALISER LES DEMANDES
-refreshBtn?.addEventListener("click", chargerCommercants);
+refreshBtn?.addEventListener("click", async () => {
+  await chargerCommercants();
+  await chargerCoordonneesPaiement();
+});
 
 // SURVEILLER LA CONNEXION
 onAuthStateChanged(auth, async user => {
@@ -336,5 +396,7 @@ onAuthStateChanged(auth, async user => {
 
   afficherTableau();
   afficherMessage("Administrateur connecté avec Google.");
+
+  await chargerCoordonneesPaiement();
   await chargerCommercants();
 });
