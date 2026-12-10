@@ -13,46 +13,36 @@
 <header>
   <h1>GESTION CRÉDIT PRO</h1>
   <p>Crédit · Dettes · Remboursements · RDC</p>
+  <button type="button"
+    onclick="window.location.href='admin.html'"
+    style="position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;opacity:0.25;">
+    P
+  </button>
 </header>
 
 <main>
 
-  <!-- ÉCRAN CODE PIN -->
   <section id="view-pin">
     <h2>Protection de votre commerce</h2>
     <p id="pin-instruction">Créez votre code PIN personnel</p>
-
-    <input id="pin-input" type="password"
-      inputmode="numeric" maxlength="6"
-      placeholder="Code PIN">
-
-    <input id="pin-confirm" type="password"
-      inputmode="numeric" maxlength="6"
-      placeholder="Confirmer le PIN">
-
+    <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="Code PIN">
+    <input id="pin-confirm" type="password" inputmode="numeric" maxlength="6" placeholder="Confirmer le PIN">
     <button id="btn-pin" type="button">Continuer</button>
     <p id="pin-message"></p>
     <p id="pin-error"></p>
   </section>
 
-  <!-- CRÉATION DU COMMERCE -->
   <section id="view-setup" hidden>
     <h2>Créer votre commerce</h2>
-
     <form id="form-setup">
       <label>Nom du commerce</label>
-      <input id="nom" type="text"
-        placeholder="Nom de votre commerce" required>
-
+      <input id="nom" type="text" placeholder="Nom de votre commerce" required>
       <label>Téléphone</label>
-      <input id="telephone" type="tel"
-        placeholder="Numéro de téléphone" required>
-
+      <input id="telephone" type="tel" placeholder="Numéro de téléphone" required>
       <button type="submit">Enregistrer mon commerce</button>
     </form>
   </section>
 
-  <!-- APPLICATION -->
   <section id="view-app" hidden>
 
     <div class="topbar">
@@ -72,7 +62,6 @@
       <button data-view="abonnement">⭐ Abonnement</button>
     </nav>
 
-    <!-- TABLEAU DE BORD -->
     <section id="panel-dashboard">
       <h2>Tableau de bord</h2>
       <div class="stats">
@@ -82,103 +71,74 @@
       </div>
     </section>
 
-    <!-- CLIENTS -->
     <section id="panel-clients" hidden>
       <h2>Clients</h2>
       <button id="btn-nouveau-client">+ Nouveau client</button>
-      <input id="recherche-client"
-        type="search" placeholder="Rechercher un client...">
-
+      <input id="recherche-client" type="search" placeholder="Rechercher un client...">
       <form id="form-client" hidden>
         <h3>Nouveau client</h3>
-        <input id="client-nom" type="text"
-          placeholder="Nom complet" required>
-        <input id="client-telephone" type="tel"
-          placeholder="Téléphone">
-        <input id="client-adresse" type="text"
-          placeholder="Adresse">
+        <input id="client-nom" type="text" placeholder="Nom complet" required>
+        <input id="client-telephone" type="tel" placeholder="Téléphone">
+        <input id="client-adresse" type="text" placeholder="Adresse">
         <button type="submit">Enregistrer le client</button>
         <button id="annuler-client" type="button">Annuler</button>
       </form>
-
       <div id="liste-clients"></div>
     </section>
 
-    <!-- DETTES -->
     <section id="panel-dettes" hidden>
       <h2>Produits à crédit</h2>
       <button id="btn-ajouter-dette">+ Ajouter produit</button>
-
       <form id="form-dette" hidden>
         <h3>Nouvelle dette</h3>
-
         <label>Client</label>
         <select id="dette-client" required>
           <option value="">Choisir un client</option>
         </select>
-
         <label>Nom du produit</label>
-        <input id="dette-produit" type="text"
-          placeholder="Produit vendu" required>
-
+        <input id="dette-produit" type="text" placeholder="Produit vendu" required>
         <label>Motif de la dette</label>
-        <input id="dette-motif" type="text"
-          placeholder="Motif" required>
-
+        <input id="dette-motif" type="text" placeholder="Motif" required>
         <label>Montant</label>
-        <input id="dette-montant" type="number"
-          min="1" step="0.01" required>
-
+        <input id="dette-montant" type="number" min="1" step="0.01" required>
         <label>Monnaie</label>
         <select id="dette-monnaie">
           <option value="FC">Franc congolais (FC)</option>
           <option value="USD">Dollar américain (USD)</option>
         </select>
-
         <button type="submit">Enregistrer la dette</button>
         <button id="annuler-dette" type="button">Annuler</button>
       </form>
-
       <div id="liste-dettes"></div>
     </section>
 
-    <!-- REMBOURSEMENTS -->
     <section id="panel-remboursements" hidden>
       <h2>Remboursement</h2>
-
       <form id="form-remboursement">
         <label>Choisir le client</label>
         <select id="remb-client" required>
           <option value="">Rechercher un client...</option>
         </select>
-
         <label>Dette concernée</label>
         <select id="remb-dette" required>
           <option value="">Choisir une dette</option>
         </select>
-
         <label>Montant remboursé</label>
-        <input id="remb-montant" type="number"
-          min="0.01" step="0.01" required>
-
+        <input id="remb-montant" type="number" min="0.01" step="0.01" required>
         <button type="submit">Confirmer le remboursement</button>
       </form>
-
       <h3>Historique des remboursements</h3>
       <div id="liste-remboursements"></div>
     </section>
 
-    <!-- HISTORIQUE -->
     <section id="panel-historique" hidden>
       <h2>Historique général</h2>
       <div id="liste-historique"></div>
     </section>
 
-    <!-- ABONNEMENT -->
     <section id="panel-abonnement" hidden>
       <h2>Abonnement</h2>
       <h3>Formules</h3>
-
       <div id="formules">
         <p>100 FC / jour</p>
         <p>2 jours : 200 FC</p>
@@ -187,7 +147,6 @@
         <p>30 jours : 3 000 FC</p>
         <p>60 jours : 6 000 FC</p>
       </div>
-
       <form id="form-abonnement">
         <label>Durée souhaitée</label>
         <select id="abonnement-duree">
@@ -197,31 +156,24 @@
           <option value="30">30 jours</option>
           <option value="60">60 jours</option>
         </select>
-
         <label>Opérateur de paiement</label>
         <select id="abonnement-operateur">
           <option value="Airtel Money">Airtel Money</option>
           <option value="Orange Money">Orange Money</option>
         </select>
-
         <label>Référence de transaction</label>
         <input id="abonnement-reference" type="text" required>
-
         <label>URL/capture preuve (optionnel)</label>
         <input id="abonnement-preuve" type="url">
-
         <button type="submit">Envoyer la demande</button>
       </form>
-
       <h3>Mes demandes</h3>
       <div id="mes-demandes"></div>
     </section>
 
   </section>
-
 </main>
 
 <script type="module" src="js/main.js"></script>
 </body>
-  </html>
-  
+</html>
