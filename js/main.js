@@ -1,4 +1,3 @@
-
 /* =========================================================
    GESTION CRÉDIT PRO
    Comptes commerçants : identifiant + PIN
@@ -53,6 +52,55 @@ let clients = [];
 let dettes = [];
 let remboursements = [];
 let demandes = [];
+
+let coordonneesPaiement = {
+  beneficiaire: "ALBERT KATETE KABANGO",
+  orange: "0985699830",
+  airtel: "0895356974"
+};
+
+async function chargerCoordonneesPaiement() {
+  try {
+    const ref = doc(db, "parametres", "paiements");
+    const resultat = await getDoc(ref);
+    if (resultat.exists()) {
+      const data = resultat.data();
+      coordonneesPaiement = {
+        beneficiaire: data.beneficiaire || coordonneesPaiement.beneficiaire,
+        orange: data.orange || coordonneesPaiement.orange,
+        airtel: data.airtel || coordonneesPaiement.airtel
+      };
+    }
+  } catch (error) {
+    console.error("Chargement des coordonnées de paiement :", error);
+  }
+  afficherCoordonneesPaiement();
+}
+
+function afficherCoordonneesPaiement() {
+  const select = $("abonnement-operateur");
+  if (!select) return;
+  let bloc = $("coordonnees-paiement");
+  if (!bloc) {
+    bloc = document.createElement("div");
+    bloc.id = "coordonnees-paiement";
+    bloc.className = "item";
+    select.insertAdjacentElement("afterend", bloc);
+  }
+  const operateur = select.value;
+  const numero = operateur === "Orange Money"
+    ? coordonneesPaiement.orange
+    : operateur === "Airtel Money"
+      ? coordonneesPaiement.airtel
+      : "";
+  bloc.innerHTML = numero
+    ? "<strong>Envoyez le paiement à :</strong><p>" +
+      escapeHTML(coordonneesPaiement.beneficiaire) +
+      "</p><p><strong>" + escapeHTML(operateur) + " : " +
+      escapeHTML(numero) + "</strong></p>"
+    : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
+}
+
 
 /* 2. OUTILS GÉNÉRAUX */
 
@@ -446,10 +494,18 @@ async function envoyerDemandeAbonnement(event) {
   };
 
   try {
+    await chargerCoordonneesPaiement();
+    const numeroPaiement = operateur === "Orange Money"
+      ? coordonneesPaiement.orange
+      : operateur === "Airtel Money"
+        ? coordonneesPaiement.airtel
+        : "";
     await addDoc(collectionCommerce("demandesAbonnement"), {
       duree,
       montant: tarifs[duree],
       operateur,
+      numeroPaiement,
+      beneficiairePaiement: coordonneesPaiement.beneficiaire,
       reference,
       preuve,
       status: "en_attente",
@@ -505,13 +561,14 @@ function ouvrirPage(cible) {
 
   document.querySelectorAll("nav button[data-view]").forEach(button => {
     button.classList.toggle("active", button.dataset.view === cible);
-  });
-
-  if (cible === "clients") afficherClients();
+  });  if (cible === "clients") afficherClients();
   if (cible === "dettes") afficherDettes();
   if (cible === "remboursements") afficherRemboursements();
   if (cible === "historique") afficherHistorique();
-  if (cible === "abonnement") chargerDemandes();
+  if (cible === "abonnement") {
+    chargerCoordonneesPaiement();
+    chargerDemandes();
+  }
   if (cible === "dashboard") actualiserTableau();
 }
 
@@ -1004,6 +1061,11 @@ function connecterEvenements() {
   $("form-abonnement").addEventListener(
     "submit",
     envoyerDemandeAbonnement
+  );
+
+  $("abonnement-operateur").addEventListener(
+    "change",
+    afficherCoordonneesPaiement
   );
 
   $("liste-clients").addEventListener("click", event => {
