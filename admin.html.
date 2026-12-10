@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c69">
+  <title>Administration - GESTION CRÉDIT PRO</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f1f4f8;
+      color: #172b45;
+    }
+    .container {
+      max-width: 700px;
+      margin: 30px auto;
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      box-shadow: 0 3px 15px #0001;
+    }
+    h1 { color: #123c69; font-size: 23px; }
+    input, button {
+      width: 100%;
+      padding: 13px;
+      margin: 8px 0;
+      border-radius: 7px;
+      border: 1px solid #ccd3dc;
+      font-size: 16px;
+    }
+    button {
+      background: #123c69;
+      color: white;
+      border: 0;
+      cursor: pointer;
+    }
+    .secondary { background: #667085; }
+    .approve { background: #16834a; }
+    .reject { background: #b42318; }
+    .item {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 14px;
+      margin: 12px 0;
+      overflow-wrap: anywhere;
+    }
+    .hidden { display: none; }
+    .message { color: #b42318; }
+    .muted { color: #667085; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>GESTION CRÉDIT PRO</h1>
+  <h2>Espace administrateur</h2>
+
+  <section id="login">
+    <p>Connexion sécurisée de l'administrateur</p>
+    <input id="email" type="email"
+      placeholder="Adresse e-mail administrateur"
+      autocomplete="username">
+    <input id="password" type="password"
+      placeholder="Mot de passe"
+      autocomplete="current-password">
+    <button id="loginBtn">Se connecter</button>
+    <p id="loginMessage" class="message"></p>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <p>Administrateur connecté</p>
+    <button id="refreshBtn">Actualiser les demandes</button>
+    <button id="logoutBtn" class="secondary">Déconnexion</button>
+
+    <h2>Commerçants et abonnements</h2>
+    <div id="merchantList">Chargement...</div>
+  </section>
+
+  <p class="muted">
+    Accès réservé à l'administrateur autorisé.
+  </p>
+  <a href="index.html">Retour à l'application</a>
+</div>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>
