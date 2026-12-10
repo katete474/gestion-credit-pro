@@ -1,14 +1,21 @@
+
 /* =========================================================
    GESTION CRÉDIT PRO
-   Version intégrée : clients, dettes, remboursements,
-   historique, tableau de bord et abonnements.
+   Comptes commerçants : identifiant + PIN
+   Clients, dettes, remboursements et abonnements
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
 import {
   getAuth,
-  signInAnonymously
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  EmailAuthProvider,
+  linkWithCredential,
+  setPersistence,
+  browserLocalPersistence,
+  signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 import {
@@ -19,7 +26,6 @@ import {
   collection,
   addDoc,
   getDocs,
-  updateDoc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -102,106 +108,212 @@ function documentCommerce(nom, id) {
   return doc(db, "commercants", uid, nom, id);
 }
 
-/* 3. PROTECTION PAR CODE PIN */
+/* 3. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
 
-const clePIN = () => `gcp_pin_${uid}`;
+const DOMAINE_CONNEXION = "login.gestioncreditpro.app";
+let modeAuth = "create";
 
-function convertirHex(buffer) {
-  return Array.from(new Uint8Array(buffer))
-    .map(byte => byte.toString(16).padStart(2, "0"))
-    .join("");
+function emailTechnique(identifiant) {
+  return identifiant.toLowerCase().replace("-", "") + "@" + DOMAINE_CONNEXION;
 }
 
-async function calculerHashPIN(pin, salt) {
-  const encoder = new TextEncoder();
-
-  const cle = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(pin),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
-
-  const resultat = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt: encoder.encode(salt),
-    iterations: 100000,
-    hash: "SHA-256"
-  }, cle, 256);
-
-  return convertirHex(resultat);
+function nouvelIdentifiant() {
+  const nombre = Math.floor(100000 + Math.random() * 900000);
+  return "GCP-" + nombre;
 }
 
-async function enregistrerPIN(pin) {
-  const salt = crypto.randomUUID();
-  const hash = await calculerHashPIN(pin, salt);
-
-  localStorage.setItem(clePIN(), JSON.stringify({
-    salt,
-    hash
-  }));
+function afficherAuth(mode = "create", texte = "", erreur = false) {
+  modeAuth = mode;
+  $("auth-title").textContent = mode === "create"
+    ? "Créer votre compte commerçant"
+    : "Se connecter";
+  $("auth-confirm-zone").hidden = mode !== "create";
+  $("auth-pin").value = "";
+  $("auth-pin-confirm").value = "";
+  $("auth-identifiant").value = "";
+  $("btn-auth-submit").textContent = mode === "create"
+    ? "Créer mon compte"
+    : "Me connecter";
+  message("auth-message", texte, erreur);
+  afficherVue("view-auth");
 }
 
-async function verifierPIN(pin) {
-  const donnees = localStorage.getItem(clePIN());
+function messageErreurAuth(error) {
+  console.error(error);
+  const code = error?.code || "";
 
-  if (!donnees) return false;
+  if (code === "auth/invalid-credential" ||
+      code === "auth/wrong-password" ||
+      code === "auth/user-not-found") {
+    return "Identifiant ou code PIN incorrect.";
+  }
 
-  const stockage = JSON.parse(donnees);
-  const hash = await calculerHashPIN(pin, stockage.salt);
+  if (code === "auth/email-already-in-use" ||
+      code === "auth/credential-already-in-use") {
+    return "Cet identifiant est déjà utilisé. Réessayez.";
+  }
 
-  return hash === stockage.hash;
+  if (code === "auth/weak-password") {
+    return "Le code PIN doit contenir au moins 6 caractères.";
+  }
+
+  if (code === "auth/too-many-requests") {
+    return "Trop de tentatives. Patientez un moment avant de réessayer.";
+  }
+
+  return "Connexion impossible. Vérifiez Internet puis réessayez. (" + code + ")";
 }
 
-async function initialiserPIN() {
-  const dejaConfigure = !!localStorage.getItem(clePIN());
-
-  $("pin-instruction").textContent = dejaConfigure
-    ? "Entrez votre code PIN pour ouvrir votre commerce"
-    : "Créez votre code PIN personnel";
-
-  $("pin-confirm").hidden = dejaConfigure;
-  $("pin-input").value = "";
-  $("pin-confirm").value = "";
-
-  afficherVue("view-pin");
-}
-
-async function traiterPIN(event) {
+async function creerCompteCommercant(event) {
   event.preventDefault();
 
-  const pin = $("pin-input").value.trim();
-  const confirmation = $("pin-confirm").value.trim();
-  const dejaConfigure = !!localStorage.getItem(clePIN());
+  const pin = $("auth-pin").value.trim();
+  const confirmation = $("auth-pin-confirm").value.trim();
 
-  if (!/^\d{4,6}$/.test(pin)) {
-    message("pin-error", "Le PIN doit contenir 4 à 6 chiffres.", true);
+  if (!/^\d{6}$/.test(pin)) {
+    message("auth-message", "Le code PIN doit contenir exactement 6 chiffres.", true);
     return;
   }
 
+  if (pin !== confirmation) {
+    message("auth-message", "Les deux codes PIN ne correspondent pas.", true);
+    return;
+  }
+
+  $("btn-auth-submit").disabled = true;
+  message("auth-message", "Création du compte en cours...");
+
   try {
-    if (!dejaConfigure) {
-      if (pin !== confirmation) {
-        message("pin-error", "Les deux codes PIN ne correspondent pas.", true);
-        return;
-      }
+    let identifiant = "";
+    let resultat = null;
 
-      await enregistrerPIN(pin);
-    } else {
-      const valide = await verifierPIN(pin);
+    const ancienCompteAnonyme = auth.currentUser?.isAnonymous
+      ? auth.currentUser
+      : null;
 
-      if (!valide) {
-        message("pin-error", "Code PIN incorrect.", true);
-        return;
+    for (let tentative = 0; tentative < 5; tentative++) {
+      identifiant = nouvelIdentifiant();
+      const email = emailTechnique(identifiant);
+
+      try {
+        if (ancienCompteAnonyme) {
+          const credential = EmailAuthProvider.credential(email, pin);
+
+          resultat = await linkWithCredential(
+            ancienCompteAnonyme,
+            credential
+          );
+        } else {
+          resultat = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            pin
+          );
+        }
+
+        break;
+
+      } catch (error) {
+        if (error.code === "auth/email-already-in-use" ||
+            error.code === "auth/credential-already-in-use") {
+          if (ancienCompteAnonyme) throw error;
+          continue;
+        }
+
+        throw error;
       }
     }
 
-    message("pin-error", "");
+    if (!resultat) {
+      throw new Error("Impossible de générer un identifiant disponible.");
+    }
+
+    uid = resultat.user.uid;
+
+    alert(
+      "Votre compte est créé.\n\nVotre identifiant est : " + identifiant +
+      "\n\nGardez cet identifiant précieusement. Il sera nécessaire avec votre PIN pour vous reconnecter."
+    );
+
     await ouvrirCommerce();
+
   } catch (error) {
-    console.error(error);
-    message("pin-error", "Impossible de vérifier le PIN.", true);
+    message("auth-message", messageErreurAuth(error), true);
+
+  } finally {
+    $("btn-auth-submit").disabled = false;
+  }
+}
+
+async function connecterCompteCommercant(event) {
+  event.preventDefault();
+
+  const identifiant = $("auth-identifiant").value.trim().toUpperCase();
+  const pin = $("auth-pin").value.trim();
+
+  if (!/^GCP-\d{6}$/.test(identifiant)) {
+    message("auth-message", "Entrez un identifiant au format GCP-123456.", true);
+    return;
+  }
+
+  if (!/^\d{6}$/.test(pin)) {
+    message("auth-message", "Le PIN doit contenir exactement 6 chiffres.", true);
+    return;
+  }
+
+  $("btn-auth-submit").disabled = true;
+  message("auth-message", "Connexion en cours...");
+
+  try {
+    const resultat = await signInWithEmailAndPassword(
+      auth,
+      emailTechnique(identifiant),
+      pin
+    );
+
+    uid = resultat.user.uid;
+
+    await ouvrirCommerce();
+
+  } catch (error) {
+    message("auth-message", messageErreurAuth(error), true);
+
+  } finally {
+    $("btn-auth-submit").disabled = false;
+  }
+}
+
+async function traiterFormulaireAuth(event) {
+  if (modeAuth === "create") {
+    await creerCompteCommercant(event);
+  } else {
+    await connecterCompteCommercant(event);
+  }
+}
+
+async function deconnecterCommerce() {
+  const confirmer = confirm(
+    "Voulez-vous vraiment vous déconnecter de ce commerce ?"
+  );
+
+  if (!confirmer) return;
+
+  try {
+    await signOut(auth);
+
+    uid = null;
+    commerce = null;
+    clients = [];
+    dettes = [];
+    remboursements = [];
+    demandes = [];
+
+    $("form-auth").reset();
+
+    afficherAuth("login", "Vous êtes déconnecté.");
+
+  } catch (error) {
+    alert("Déconnexion impossible : " + error.message);
   }
 }
 
@@ -254,6 +366,7 @@ async function creerCommerce(event) {
     const maintenant = new Date();
 
     const debutEssai = maintenant.toISOString();
+
     const finEssai = new Date(
       maintenant.getTime() + 3 * 24 * 60 * 60 * 1000
     ).toISOString();
@@ -296,6 +409,7 @@ function actualiserAbonnement() {
 
   if (commerce.statut === "actif") {
     texte = "Abonnement actif";
+
   } else if (commerce.statut === "essai" && fin) {
     const reste = Math.max(
       0,
@@ -343,7 +457,10 @@ async function envoyerDemandeAbonnement(event) {
     });
 
     $("form-abonnement").reset();
-    alert("Votre demande a été envoyée. Elle attend la validation de l'administrateur.");
+
+    alert(
+      "Votre demande a été envoyée. Elle attend la validation de l'administrateur."
+    );
 
     await chargerDemandes();
 
@@ -354,7 +471,9 @@ async function envoyerDemandeAbonnement(event) {
 }
 
 async function chargerDemandes() {
-  const resultat = await getDocs(collectionCommerce("demandesAbonnement"));
+  const resultat = await getDocs(
+    collectionCommerce("demandesAbonnement")
+  );
 
   demandes = resultat.docs.map(d => ({
     id: d.id,
@@ -424,11 +543,24 @@ async function chargerDonnees() {
       getDocs(collectionCommerce("remboursements"))
     ]);
 
-    clients = c.docs.map(x => ({ id: x.id, ...x.data() }));
-    dettes = d.docs.map(x => ({ id: x.id, ...x.data() }));
-    remboursements = r.docs.map(x => ({ id: x.id, ...x.data() }));
+    clients = c.docs.map(x => ({
+      id: x.id,
+      ...x.data()
+    }));
 
-    clients.sort((a, b) => (a.nom || "").localeCompare(b.nom || ""));
+    dettes = d.docs.map(x => ({
+      id: x.id,
+      ...x.data()
+    }));
+
+    remboursements = r.docs.map(x => ({
+      id: x.id,
+      ...x.data()
+    }));
+
+    clients.sort((a, b) =>
+      (a.nom || "").localeCompare(b.nom || "")
+    );
 
     dettes.sort((a, b) =>
       dateValeur(b.dateCreation) - dateValeur(a.dateCreation)
@@ -500,6 +632,7 @@ async function ajouterClient(event) {
     $("form-client").hidden = true;
 
     await chargerDonnees();
+
     alert("Client enregistré avec succès.");
 
   } catch (error) {
@@ -509,10 +642,14 @@ async function ajouterClient(event) {
 }
 
 async function supprimerClient(id) {
-  const dettesClient = dettes.some(d => d.clientId === id && Number(d.solde) > 0);
+  const dettesClient = dettes.some(d =>
+    d.clientId === id && Number(d.solde) > 0
+  );
 
   if (dettesClient) {
-    alert("Ce client possède encore une dette. Réglez-la avant de supprimer le client.");
+    alert(
+      "Ce client possède encore une dette. Réglez-la avant de supprimer le client."
+    );
     return;
   }
 
@@ -524,6 +661,7 @@ async function supprimerClient(id) {
     );
 
     await deleteDoc(documentCommerce("clients", id));
+
     await chargerDonnees();
 
   } catch (error) {
@@ -626,6 +764,7 @@ async function ajouterDette(event) {
     $("form-dette").hidden = true;
 
     await chargerDonnees();
+
     alert("Dette enregistrée avec succès.");
 
   } catch (error) {
@@ -735,6 +874,7 @@ async function enregistrerRemboursement(event) {
     $("form-remboursement").reset();
 
     await chargerDonnees();
+
     alert("Remboursement enregistré avec succès.");
 
   } catch (error) {
@@ -808,15 +948,19 @@ function actualiserTableau() {
 
 function connecterEvenements() {
 
-  $("btn-pin").addEventListener("click", traiterPIN);
+  $("form-auth").addEventListener("submit", traiterFormulaireAuth);
+
+  $("btn-mode-create").addEventListener("click", () => {
+    afficherAuth("create");
+  });
+
+  $("btn-mode-login").addEventListener("click", () => {
+    afficherAuth("login");
+  });
+
+  $("btn-lock").addEventListener("click", deconnecterCommerce);
 
   $("form-setup").addEventListener("submit", creerCommerce);
-
-  $("btn-lock").addEventListener("click", () => {
-    $("pin-input").value = "";
-    $("pin-confirm").value = "";
-    initialiserPIN();
-  });
 
   $("btn-nouveau-client").addEventListener("click", () => {
     $("form-client").hidden = !$("form-client").hidden;
@@ -847,7 +991,10 @@ function connecterEvenements() {
 
   $("form-dette").addEventListener("submit", ajouterDette);
 
-  $("remb-client").addEventListener("change", actualiserDettesRemboursement);
+  $("remb-client").addEventListener(
+    "change",
+    actualiserDettesRemboursement
+  );
 
   $("form-remboursement").addEventListener(
     "submit",
@@ -861,7 +1008,10 @@ function connecterEvenements() {
 
   $("liste-clients").addEventListener("click", event => {
     const bouton = event.target.closest("[data-delete-client]");
-    if (bouton) supprimerClient(bouton.dataset.deleteClient);
+
+    if (bouton) {
+      supprimerClient(bouton.dataset.deleteClient);
+    }
   });
 
   chargerNavigation();
@@ -871,11 +1021,24 @@ function connecterEvenements() {
 
 async function demarrerApplication() {
   try {
-    const connexion = await signInAnonymously(auth);
-    uid = connexion.user.uid;
+    await setPersistence(auth, browserLocalPersistence);
 
     connecterEvenements();
-    await initialiserPIN();
+
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      uid = auth.currentUser.uid;
+      await ouvrirCommerce();
+
+    } else {
+      afficherAuth("create");
+
+      if (auth.currentUser?.isAnonymous) {
+        message(
+          "auth-message",
+          "Un ancien espace anonyme est détecté sur cet appareil. Créez votre identifiant pour conserver ses données."
+        );
+      }
+    }
 
   } catch (error) {
     console.error(error);
@@ -883,7 +1046,7 @@ async function demarrerApplication() {
     document.body.insertAdjacentHTML(
       "beforeend",
       `<p style="color:red;padding:15px">
-        Connexion Firebase impossible : ${escapeHTML(error.message)}
+        Démarrage impossible : ${escapeHTML(error.message)}
       </p>`
     );
   }
