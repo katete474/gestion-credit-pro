@@ -1,7 +1,7 @@
+
 /* =========================================================
    GESTION CRÉDIT PRO
-   Comptes commerçants : identifiant + PIN
-   Clients, dettes, remboursements et abonnements
+   Version avec expiration automatique et renouvellement
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -53,54 +53,13 @@ let dettes = [];
 let remboursements = [];
 let demandes = [];
 
+let abonnementBloque = false;
+
 let coordonneesPaiement = {
   beneficiaire: "ALBERT KATETE KABANGO",
   orange: "0985699830",
   airtel: "0895356974"
 };
-
-async function chargerCoordonneesPaiement() {
-  try {
-    const ref = doc(db, "parametres", "paiements");
-    const resultat = await getDoc(ref);
-    if (resultat.exists()) {
-      const data = resultat.data();
-      coordonneesPaiement = {
-        beneficiaire: data.beneficiaire || coordonneesPaiement.beneficiaire,
-        orange: data.orange || coordonneesPaiement.orange,
-        airtel: data.airtel || coordonneesPaiement.airtel
-      };
-    }
-  } catch (error) {
-    console.error("Chargement des coordonnées de paiement :", error);
-  }
-  afficherCoordonneesPaiement();
-}
-
-function afficherCoordonneesPaiement() {
-  const select = $("abonnement-operateur");
-  if (!select) return;
-  let bloc = $("coordonnees-paiement");
-  if (!bloc) {
-    bloc = document.createElement("div");
-    bloc.id = "coordonnees-paiement";
-    bloc.className = "item";
-    select.insertAdjacentElement("afterend", bloc);
-  }
-  const operateur = select.value;
-  const numero = operateur === "Orange Money"
-    ? coordonneesPaiement.orange
-    : operateur === "Airtel Money"
-      ? coordonneesPaiement.airtel
-      : "";
-  bloc.innerHTML = numero
-    ? "<strong>Envoyez le paiement à :</strong><p>" +
-      escapeHTML(coordonneesPaiement.beneficiaire) +
-      "</p><p><strong>" + escapeHTML(operateur) + " : " +
-      escapeHTML(numero) + "</strong></p>"
-    : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
-}
-
 
 /* 2. OUTILS GÉNÉRAUX */
 
@@ -148,6 +107,16 @@ function dateTexte(value) {
   return date.toLocaleString("fr-FR");
 }
 
+function dateValeur(value) {
+  if (!value) return 0;
+
+  const date = value.toDate
+    ? value.toDate()
+    : new Date(value);
+
+  return date.getTime() || 0;
+}
+
 function collectionCommerce(nom) {
   return collection(db, "commercants", uid, nom);
 }
@@ -156,13 +125,66 @@ function documentCommerce(nom, id) {
   return doc(db, "commercants", uid, nom, id);
 }
 
-/* 3. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
+/* 3. COORDONNÉES DE PAIEMENT */
+
+async function chargerCoordonneesPaiement() {
+  try {
+    const ref = doc(db, "parametres", "paiements");
+    const resultat = await getDoc(ref);
+
+    if (resultat.exists()) {
+      const data = resultat.data();
+
+      coordonneesPaiement = {
+        beneficiaire: data.beneficiaire || coordonneesPaiement.beneficiaire,
+        orange: data.orange || coordonneesPaiement.orange,
+        airtel: data.airtel || coordonneesPaiement.airtel
+      };
+    }
+  } catch (error) {
+    console.error("Chargement des coordonnées :", error);
+  }
+
+  afficherCoordonneesPaiement();
+}
+
+function afficherCoordonneesPaiement() {
+  const select = $("abonnement-operateur");
+  if (!select) return;
+
+  let bloc = $("coordonnees-paiement");
+
+  if (!bloc) {
+    bloc = document.createElement("div");
+    bloc.id = "coordonnees-paiement";
+    bloc.className = "item";
+    select.insertAdjacentElement("afterend", bloc);
+  }
+
+  const operateur = select.value;
+
+  const numero = operateur === "Orange Money"
+    ? coordonneesPaiement.orange
+    : operateur === "Airtel Money"
+      ? coordonneesPaiement.airtel
+      : "";
+
+  bloc.innerHTML = numero
+    ? "<strong>Envoyez le paiement à :</strong><p>" +
+      escapeHTML(coordonneesPaiement.beneficiaire) +
+      "</p><p><strong>" + escapeHTML(operateur) + " : " +
+      escapeHTML(numero) + "</strong></p>"
+    : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
+}
+
+/* 4. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
 
 const DOMAINE_CONNEXION = "login.gestioncreditpro.app";
 let modeAuth = "create";
 
 function emailTechnique(identifiant) {
-  return identifiant.toLowerCase().replace("-", "") + "@" + DOMAINE_CONNEXION;
+  return identifiant.toLowerCase().replace("-", "") +
+    "@" + DOMAINE_CONNEXION;
 }
 
 function nouvelIdentifiant() {
@@ -172,32 +194,41 @@ function nouvelIdentifiant() {
 
 function afficherAuth(mode = "create", texte = "", erreur = false) {
   modeAuth = mode;
+
   $("auth-title").textContent = mode === "create"
     ? "Créer votre compte commerçant"
     : "Se connecter";
+
   $("auth-confirm-zone").hidden = mode !== "create";
   $("auth-pin").value = "";
   $("auth-pin-confirm").value = "";
   $("auth-identifiant").value = "";
+
   $("btn-auth-submit").textContent = mode === "create"
     ? "Créer mon compte"
     : "Me connecter";
+
   message("auth-message", texte, erreur);
   afficherVue("view-auth");
 }
 
 function messageErreurAuth(error) {
   console.error(error);
+
   const code = error?.code || "";
 
-  if (code === "auth/invalid-credential" ||
-      code === "auth/wrong-password" ||
-      code === "auth/user-not-found") {
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/wrong-password" ||
+    code === "auth/user-not-found"
+  ) {
     return "Identifiant ou code PIN incorrect.";
   }
 
-  if (code === "auth/email-already-in-use" ||
-      code === "auth/credential-already-in-use") {
+  if (
+    code === "auth/email-already-in-use" ||
+    code === "auth/credential-already-in-use"
+  ) {
     return "Cet identifiant est déjà utilisé. Réessayez.";
   }
 
@@ -206,10 +237,11 @@ function messageErreurAuth(error) {
   }
 
   if (code === "auth/too-many-requests") {
-    return "Trop de tentatives. Patientez un moment avant de réessayer.";
+    return "Trop de tentatives. Patientez un moment.";
   }
 
-  return "Connexion impossible. Vérifiez Internet puis réessayez. (" + code + ")";
+  return "Connexion impossible. Vérifiez Internet puis réessayez. (" +
+    code + ")";
 }
 
 async function creerCompteCommercant(event) {
@@ -219,12 +251,20 @@ async function creerCompteCommercant(event) {
   const confirmation = $("auth-pin-confirm").value.trim();
 
   if (!/^\d{6}$/.test(pin)) {
-    message("auth-message", "Le code PIN doit contenir exactement 6 chiffres.", true);
+    message(
+      "auth-message",
+      "Le code PIN doit contenir exactement 6 chiffres.",
+      true
+    );
     return;
   }
 
   if (pin !== confirmation) {
-    message("auth-message", "Les deux codes PIN ne correspondent pas.", true);
+    message(
+      "auth-message",
+      "Les deux codes PIN ne correspondent pas.",
+      true
+    );
     return;
   }
 
@@ -262,8 +302,10 @@ async function creerCompteCommercant(event) {
         break;
 
       } catch (error) {
-        if (error.code === "auth/email-already-in-use" ||
-            error.code === "auth/credential-already-in-use") {
+        if (
+          error.code === "auth/email-already-in-use" ||
+          error.code === "auth/credential-already-in-use"
+        ) {
           if (ancienCompteAnonyme) throw error;
           continue;
         }
@@ -279,8 +321,9 @@ async function creerCompteCommercant(event) {
     uid = resultat.user.uid;
 
     alert(
-      "Votre compte est créé.\n\nVotre identifiant est : " + identifiant +
-      "\n\nGardez cet identifiant précieusement. Il sera nécessaire avec votre PIN pour vous reconnecter."
+      "Votre compte est créé.\n\nVotre identifiant est : " +
+      identifiant +
+      "\n\nGardez cet identifiant précieusement."
     );
 
     await ouvrirCommerce();
@@ -300,12 +343,20 @@ async function connecterCompteCommercant(event) {
   const pin = $("auth-pin").value.trim();
 
   if (!/^GCP-\d{6}$/.test(identifiant)) {
-    message("auth-message", "Entrez un identifiant au format GCP-123456.", true);
+    message(
+      "auth-message",
+      "Entrez un identifiant au format GCP-123456.",
+      true
+    );
     return;
   }
 
   if (!/^\d{6}$/.test(pin)) {
-    message("auth-message", "Le PIN doit contenir exactement 6 chiffres.", true);
+    message(
+      "auth-message",
+      "Le PIN doit contenir exactement 6 chiffres.",
+      true
+    );
     return;
   }
 
@@ -320,7 +371,6 @@ async function connecterCompteCommercant(event) {
     );
 
     uid = resultat.user.uid;
-
     await ouvrirCommerce();
 
   } catch (error) {
@@ -340,11 +390,7 @@ async function traiterFormulaireAuth(event) {
 }
 
 async function deconnecterCommerce() {
-  const confirmer = confirm(
-    "Voulez-vous vraiment vous déconnecter de ce commerce ?"
-  );
-
-  if (!confirmer) return;
+  if (!confirm("Voulez-vous vraiment vous déconnecter ?")) return;
 
   try {
     await signOut(auth);
@@ -355,9 +401,13 @@ async function deconnecterCommerce() {
     dettes = [];
     remboursements = [];
     demandes = [];
+    abonnementBloque = false;
+
+    document.querySelectorAll("nav button[data-view]").forEach(button => {
+      button.hidden = false;
+    });
 
     $("form-auth").reset();
-
     afficherAuth("login", "Vous êtes déconnecté.");
 
   } catch (error) {
@@ -365,7 +415,142 @@ async function deconnecterCommerce() {
   }
 }
 
-/* 4. CRÉATION ET OUVERTURE DU COMMERCE */
+/* 5. VÉRIFICATION AUTOMATIQUE DE L'ABONNEMENT */
+
+function dateFinAbonnement() {
+  if (!commerce) return null;
+
+  let valeur = null;
+
+  if (commerce.statut === "actif") {
+    valeur = commerce.finAbonnement;
+  } else if (commerce.statut === "essai") {
+    valeur = commerce.finEssai;
+  } else {
+    valeur = commerce.finAbonnement || commerce.finEssai;
+  }
+
+  if (!valeur) return null;
+
+  const date = new Date(valeur);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function abonnementDoitEtreBloque() {
+  if (!commerce) return false;
+
+  if (
+    commerce.statut === "suspendu" ||
+    commerce.statut === "expire"
+  ) {
+    return true;
+  }
+
+  if (
+    commerce.statut === "actif" ||
+    commerce.statut === "essai"
+  ) {
+    const fin = dateFinAbonnement();
+
+    return !fin || Date.now() >= fin.getTime();
+  }
+
+  return true;
+}
+
+function bloquerAccesAbonnement() {
+  abonnementBloque = true;
+
+  const fin = dateFinAbonnement();
+
+  let texte = "Votre abonnement est arrivé à expiration.";
+
+  if (commerce?.statut === "essai") {
+    texte = "Votre période d'essai gratuit de 3 jours est terminée.";
+  }
+
+  if (commerce?.statut === "suspendu") {
+    texte = "Votre abonnement a été suspendu ou annulé par l'administration.";
+  }
+
+  document.querySelectorAll("nav button[data-view]").forEach(button => {
+    button.hidden = button.dataset.view !== "abonnement";
+  });
+
+  afficherVue("view-app");
+
+  const panneau = $("panel-abonnement");
+
+  if (panneau) {
+    let avis = $("avis-abonnement-bloque");
+
+    if (!avis) {
+      avis = document.createElement("div");
+      avis.id = "avis-abonnement-bloque";
+      avis.className = "item";
+      avis.style.border = "2px solid #c62828";
+      avis.style.background = "#fff3f3";
+
+      panneau.insertBefore(avis, panneau.firstChild);
+    }
+
+    avis.innerHTML =
+      "<strong style='color:#c62828'>ACCÈS BLOQUÉ</strong>" +
+      "<p>" + escapeHTML(texte) + "</p>" +
+      (fin
+        ? "<p>Date de fin : " + escapeHTML(dateTexte(fin)) + "</p>"
+        : "") +
+      "<p>Pour continuer à utiliser GESTION CRÉDIT PRO, choisissez une durée et envoyez une demande de renouvellement ci-dessous. Vos données sont conservées.</p>";
+  }
+
+  ouvrirPage("abonnement");
+}
+
+function verifierExpirationEnCours() {
+  if (!commerce || abonnementBloque) return;
+
+  if (abonnementDoitEtreBloque()) {
+    bloquerAccesAbonnement();
+  }
+}
+
+function actualiserAbonnement() {
+  if (!commerce) return;
+
+  const fin = dateFinAbonnement();
+  let texte = "Abonnement non actif";
+
+  if (commerce.statut === "actif" && fin) {
+    const reste = Math.max(
+      0,
+      Math.ceil((fin.getTime() - Date.now()) / 86400000)
+    );
+
+    texte = reste > 0
+      ? `Abonnement actif : ${reste} jour(s) restant(s)`
+      : "Abonnement expiré";
+
+  } else if (commerce.statut === "essai" && fin) {
+    const reste = Math.max(
+      0,
+      Math.ceil((fin.getTime() - Date.now()) / 86400000)
+    );
+
+    texte = reste > 0
+      ? `Essai gratuit : ${reste} jour(s) restant(s)`
+      : "Période d'essai terminée";
+
+  } else if (commerce.statut === "suspendu") {
+    texte = "Abonnement suspendu";
+  }
+
+  if ($("top-abonnement")) {
+    $("top-abonnement").textContent = texte;
+  }
+}
+
+/* 6. CRÉATION ET OUVERTURE DU COMMERCE */
 
 async function ouvrirCommerce() {
   try {
@@ -380,16 +565,28 @@ async function ouvrirCommerce() {
 
     commerce = resultat.data();
 
-    if (commerce.statut === "suspendu") {
-      afficherVue("view-setup");
-      alert("Ce commerce est suspendu. Contactez l'administrateur.");
+    $("top-nom").textContent = commerce.nom || "Mon commerce";
+
+    abonnementBloque = false;
+
+    if (abonnementDoitEtreBloque()) {
+      afficherVue("view-app");
+      bloquerAccesAbonnement();
+
+      await chargerCoordonneesPaiement();
+      await chargerDemandes();
+
       return;
     }
 
-    $("top-nom").textContent = commerce.nom || "Mon commerce";
+    document.querySelectorAll("nav button[data-view]").forEach(button => {
+      button.hidden = false;
+    });
+
     actualiserAbonnement();
 
     afficherVue("view-app");
+
     await chargerDonnees();
     ouvrirPage("dashboard");
 
@@ -419,6 +616,8 @@ async function creerCommerce(event) {
       maintenant.getTime() + 3 * 24 * 60 * 60 * 1000
     ).toISOString();
 
+    abonnementBloque = false;
+
     commerce = {
       uid,
       nom,
@@ -435,6 +634,7 @@ async function creerCommerce(event) {
     actualiserAbonnement();
 
     afficherVue("view-app");
+
     await chargerDonnees();
     ouvrirPage("dashboard");
 
@@ -444,33 +644,7 @@ async function creerCommerce(event) {
   }
 }
 
-/* 5. ABONNEMENT ET ESSAI */
-
-function actualiserAbonnement() {
-  if (!commerce) return;
-
-  const fin = commerce.finEssai
-    ? new Date(commerce.finEssai)
-    : null;
-
-  let texte = "Période d'essai";
-
-  if (commerce.statut === "actif") {
-    texte = "Abonnement actif";
-
-  } else if (commerce.statut === "essai" && fin) {
-    const reste = Math.max(
-      0,
-      Math.ceil((fin.getTime() - Date.now()) / 86400000)
-    );
-
-    texte = reste > 0
-      ? `Essai gratuit : ${reste} jour(s) restant(s)`
-      : "Période d'essai terminée";
-  }
-
-  $("top-abonnement").textContent = texte;
-}
+/* 7. DEMANDES ET RENOUVELLEMENTS */
 
 async function envoyerDemandeAbonnement(event) {
   event.preventDefault();
@@ -493,13 +667,26 @@ async function envoyerDemandeAbonnement(event) {
     60: 6000
   };
 
+  if (!tarifs[duree]) {
+    alert("Veuillez choisir une durée d'abonnement valide.");
+    return;
+  }
+
+  if (
+    operateur !== "Orange Money" &&
+    operateur !== "Airtel Money"
+  ) {
+    alert("Veuillez choisir un opérateur de paiement.");
+    return;
+  }
+
   try {
     await chargerCoordonneesPaiement();
+
     const numeroPaiement = operateur === "Orange Money"
       ? coordonneesPaiement.orange
-      : operateur === "Airtel Money"
-        ? coordonneesPaiement.airtel
-        : "";
+      : coordonneesPaiement.airtel;
+
     await addDoc(collectionCommerce("demandesAbonnement"), {
       duree,
       montant: tarifs[duree],
@@ -513,6 +700,8 @@ async function envoyerDemandeAbonnement(event) {
     });
 
     $("form-abonnement").reset();
+
+    afficherCoordonneesPaiement();
 
     alert(
       "Votre demande a été envoyée. Elle attend la validation de l'administrateur."
@@ -552,23 +741,31 @@ async function chargerDemandes() {
     : "<p>Aucune demande d'abonnement.</p>";
 }
 
-/* 6. NAVIGATION */
+/* 8. NAVIGATION */
 
 function ouvrirPage(cible) {
+  if (abonnementBloque && cible !== "abonnement") {
+    cible = "abonnement";
+  }
+
   document.querySelectorAll("[id^='panel-']").forEach(panel => {
     panel.hidden = panel.id !== `panel-${cible}`;
   });
 
   document.querySelectorAll("nav button[data-view]").forEach(button => {
     button.classList.toggle("active", button.dataset.view === cible);
-  });  if (cible === "clients") afficherClients();
+  });
+
+  if (cible === "clients") afficherClients();
   if (cible === "dettes") afficherDettes();
   if (cible === "remboursements") afficherRemboursements();
   if (cible === "historique") afficherHistorique();
+
   if (cible === "abonnement") {
     chargerCoordonneesPaiement();
     chargerDemandes();
   }
+
   if (cible === "dashboard") actualiserTableau();
 }
 
@@ -580,17 +777,7 @@ function chargerNavigation() {
   });
 }
 
-/* 7. CHARGEMENT DES DONNÉES */
-
-function dateValeur(value) {
-  if (!value) return 0;
-
-  const date = value.toDate
-    ? value.toDate()
-    : new Date(value);
-
-  return date.getTime() || 0;
-}
+/* 9. CHARGEMENT DES DONNÉES */
 
 async function chargerDonnees() {
   try {
@@ -639,7 +826,7 @@ async function chargerDonnees() {
   }
 }
 
-/* 8. GESTION DES CLIENTS */
+/* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
   const recherche = ($("recherche-client")?.value || "").toLowerCase();
@@ -727,7 +914,7 @@ async function supprimerClient(id) {
   }
 }
 
-/* 9. LISTE DES CLIENTS DANS LES FORMULAIRES */
+/* 11. LISTE DES CLIENTS DANS LES FORMULAIRES */
 
 function remplirSelectClients() {
   const selectDette = $("dette-client");
@@ -758,7 +945,7 @@ function remplirSelectClients() {
   }
 }
 
-/* 10. GESTION DES DETTES */
+/* 12. GESTION DES DETTES */
 
 function afficherDettes() {
   $("liste-dettes").innerHTML = dettes.length
@@ -793,8 +980,13 @@ async function ajouterDette(event) {
   const montantInitial = Number($("dette-montant").value);
   const monnaie = $("dette-monnaie").value;
 
-  if (!clientId || !produit || !motif ||
-      !Number.isFinite(montantInitial) || montantInitial <= 0) {
+  if (
+    !clientId ||
+    !produit ||
+    !motif ||
+    !Number.isFinite(montantInitial) ||
+    montantInitial <= 0
+  ) {
     alert("Veuillez remplir correctement tous les champs.");
     return;
   }
@@ -830,7 +1022,7 @@ async function ajouterDette(event) {
   }
 }
 
-/* 11. REMBOURSEMENTS */
+/* 13. REMBOURSEMENTS */
 
 function dettesDuClient(clientId) {
   return dettes.filter(d =>
@@ -843,7 +1035,8 @@ function actualiserDettesRemboursement() {
   const liste = dettesDuClient(clientId);
   const select = $("remb-dette");
 
-  select.innerHTML = '<option value="">Choisir une dette</option>' +
+  select.innerHTML =
+    '<option value="">Choisir une dette</option>' +
     liste.map(d => `
       <option value="${d.id}">
         ${escapeHTML(d.produit)} — reste ${montant(d.solde)} ${escapeHTML(d.monnaie)}
@@ -877,7 +1070,12 @@ async function enregistrerRemboursement(event) {
   const detteId = $("remb-dette").value;
   const somme = Number($("remb-montant").value);
 
-  if (!clientId || !detteId || !Number.isFinite(somme) || somme <= 0) {
+  if (
+    !clientId ||
+    !detteId ||
+    !Number.isFinite(somme) ||
+    somme <= 0
+  ) {
     alert("Veuillez remplir correctement le formulaire.");
     return;
   }
@@ -940,7 +1138,7 @@ async function enregistrerRemboursement(event) {
   }
 }
 
-/* 12. HISTORIQUE GÉNÉRAL */
+/* 14. HISTORIQUE GÉNÉRAL */
 
 function afficherHistorique() {
   const operations = [
@@ -983,7 +1181,7 @@ function afficherHistorique() {
     : "<p>Aucune opération enregistrée.</p>";
 }
 
-/* 13. TABLEAU DE BORD */
+/* 15. TABLEAU DE BORD */
 
 function actualiserTableau() {
   if ($("total-clients")) {
@@ -1001,10 +1199,9 @@ function actualiserTableau() {
   }
 }
 
-/* 14. BOUTONS ET ÉVÉNEMENTS */
+/* 16. ÉVÉNEMENTS */
 
 function connecterEvenements() {
-
   $("form-auth").addEventListener("submit", traiterFormulaireAuth);
 
   $("btn-mode-create").addEventListener("click", () => {
@@ -1079,13 +1276,16 @@ function connecterEvenements() {
   chargerNavigation();
 }
 
-/* 15. DÉMARRAGE */
+/* 17. DÉMARRAGE */
 
 async function demarrerApplication() {
   try {
     await setPersistence(auth, browserLocalPersistence);
 
     connecterEvenements();
+
+    // Vérifier l'expiration toutes les 15 secondes.
+    setInterval(verifierExpirationEnCours, 15000);
 
     if (auth.currentUser && !auth.currentUser.isAnonymous) {
       uid = auth.currentUser.uid;
