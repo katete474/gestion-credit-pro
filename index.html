@@ -22,7 +22,41 @@
 
 <main>
 
-  <section id="view-pin">
+  <section id="view-auth" hidden>
+    <h2 id="auth-title">Bienvenue</h2>
+    <p>Accédez à votre espace commerçant avec votre identifiant et votre code PIN.</p>
+
+    <div>
+      <button id="btn-mode-create" type="button">Créer un compte</button>
+      <button id="btn-mode-login" type="button">Se connecter</button>
+    </div>
+
+    <form id="form-auth">
+      <label>Identifiant commerçant</label>
+      <input id="auth-identifiant" type="text"
+        placeholder="Exemple : GCP-482731"
+        autocomplete="username">
+
+      <label>Code PIN à 6 chiffres</label>
+      <input id="auth-pin" type="password"
+        inputmode="numeric" maxlength="6"
+        placeholder="Votre code PIN"
+        autocomplete="current-password">
+
+      <div id="auth-confirm-zone" hidden>
+        <label>Confirmer le code PIN</label>
+        <input id="auth-pin-confirm" type="password"
+          inputmode="numeric" maxlength="6"
+          placeholder="Confirmer le PIN">
+      </div>
+
+      <button id="btn-auth-submit" type="submit">Continuer</button>
+    </form>
+
+    <p id="auth-message"></p>
+  </section>
+
+  <section id="view-pin" hidden>
     <h2>Protection de votre commerce</h2>
     <p id="pin-instruction">Créez votre code PIN personnel</p>
     <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="Code PIN">
@@ -50,7 +84,7 @@
         <strong id="top-nom">Mon commerce</strong>
         <p id="top-abonnement">Période d'essai</p>
       </div>
-      <button id="btn-lock" type="button">Verrouiller</button>
+      <button id="btn-lock" type="button">Déconnexion</button>
     </div>
 
     <nav>
