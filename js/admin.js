@@ -97,7 +97,9 @@ function securiser(texte) {
 
 function dateTexte(date) {
   if (!date) return "Date non disponible";
+
   const d = date.toDate ? date.toDate() : new Date(date);
+
   return isNaN(d.getTime())
     ? "Date inconnue"
     : d.toLocaleString("fr-FR");
@@ -181,8 +183,10 @@ savePaymentBtn?.addEventListener("click", async () => {
     return;
   }
 
-  if (!/^[0-9+\s()-]{8,20}$/.test(orange) ||
-      !/^[0-9+\s()-]{8,20}$/.test(airtel)) {
+  if (
+    !/^[0-9+\s()-]{8,20}$/.test(orange) ||
+    !/^[0-9+\s()-]{8,20}$/.test(airtel)
+  ) {
     afficherMessagePaiement("Vérifiez le format des deux numéros.", true);
     return;
   }
@@ -217,6 +221,35 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
+// ANNULER L'ABONNEMENT D'UN COMMERÇANT
+async function annulerAbonnement(uid, bouton) {
+  const confirmation = confirm(
+    "ATTENTION ! Voulez-vous vraiment annuler l'abonnement de ce commerçant ?\n\n" +
+    "Son accès à l'application sera bloqué. Ses données et son historique seront conservés."
+  );
+
+  if (!confirmation) return;
+
+  bouton.disabled = true;
+  bouton.textContent = "Annulation...";
+
+  try {
+    await updateDoc(doc(db, "commercants", uid), {
+      statut: "suspendu",
+      dateAnnulationAbonnement: serverTimestamp(),
+      motifAnnulationAbonnement: "Abonnement annulé par l'administrateur"
+    });
+
+    alert("Abonnement annulé. L'accès du commerçant sera bloqué par l'application.");
+
+    await chargerCommercants();
+  } catch (error) {
+    alert(expliquerErreur(error));
+    bouton.disabled = false;
+    bouton.textContent = "Annuler l'abonnement";
+  }
+}
+
 // CHARGER LES COMMERCANTS
 async function chargerCommercants() {
   if (!merchantList) return;
@@ -246,11 +279,47 @@ async function chargerCommercants() {
         <p>Statut : <strong>${securiser(commerce.statut || "Inconnu")}</strong></p>
         <p>Identifiant : ${securiser(uid)}</p>
         <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
+        <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
+        <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
+        <div class="actions-abonnement"></div>
         <h4>Demandes d'abonnement</h4>
         <div class="demandes">Chargement des demandes...</div>
       `;
 
       merchantList.appendChild(carte);
+
+      // BOUTON D'ANNULATION
+      const zoneActions = carte.querySelector(".actions-abonnement");
+
+      if (commerce.statut === "actif") {
+        const annulerBtn = document.createElement("button");
+
+        annulerBtn.textContent = "Annuler l'abonnement";
+        annulerBtn.className = "reject";
+        annulerBtn.style.backgroundColor = "#c62828";
+        annulerBtn.style.color = "#ffffff";
+
+        annulerBtn.addEventListener("click", () => {
+          annulerAbonnement(uid, annulerBtn);
+        });
+
+        zoneActions.appendChild(annulerBtn);
+
+      } else if (commerce.statut === "suspendu") {
+        const texte = document.createElement("p");
+        texte.textContent = "Abonnement annulé ou suspendu.";
+        texte.style.color = "#c62828";
+        texte.style.fontWeight = "bold";
+
+        zoneActions.appendChild(texte);
+
+      } else if (commerce.statut === "expire") {
+        const texte = document.createElement("p");
+        texte.textContent = "Abonnement expiré.";
+        texte.style.color = "#c62828";
+
+        zoneActions.appendChild(texte);
+      }
 
       const zoneDemandes = carte.querySelector(".demandes");
 
@@ -291,6 +360,7 @@ async function chargerCommercants() {
             const accepter = document.createElement("button");
             accepter.textContent = "Valider le paiement";
             accepter.className = "approve";
+
             accepter.addEventListener("click", () => {
               traiterDemande(uid, demandeId, demande, true, accepter);
             });
@@ -298,6 +368,7 @@ async function chargerCommercants() {
             const refuser = document.createElement("button");
             refuser.textContent = "Refuser la demande";
             refuser.className = "reject";
+
             refuser.addEventListener("click", () => {
               traiterDemande(uid, demandeId, demande, false, refuser);
             });
@@ -307,12 +378,14 @@ async function chargerCommercants() {
 
           zoneDemandes.appendChild(bloc);
         }
+
       } catch (error) {
         console.error(error);
         zoneDemandes.textContent =
           "Erreur de lecture des demandes : " + error.message;
       }
     }
+
   } catch (error) {
     merchantList.textContent = expliquerErreur(error);
   }
@@ -345,12 +418,17 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
       }
 
       const debut = new Date();
-      const fin = new Date(debut.getTime() + duree * 24 * 60 * 60 * 1000);
+      const fin = new Date(
+        debut.getTime() + duree * 24 * 60 * 60 * 1000
+      );
 
+      // ACTIVER OU RENOUVELER L'ABONNEMENT
       await updateDoc(doc(db, "commercants", uid), {
         statut: "actif",
         debutAbonnement: debut.toISOString(),
-        finAbonnement: fin.toISOString()
+        finAbonnement: fin.toISOString(),
+        dateAnnulationAbonnement: null,
+        motifAnnulationAbonnement: null
       });
 
       await updateDoc(demandeRef, {
@@ -358,7 +436,8 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
         dateValidation: serverTimestamp()
       });
 
-      alert("Paiement validé. Le commerce est marqué actif.");
+      alert("Paiement validé. L'abonnement est maintenant actif.");
+
     } else {
       await updateDoc(demandeRef, {
         status: "refuse",
@@ -369,12 +448,14 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
     }
 
     await chargerCommercants();
+
   } catch (error) {
     alert(expliquerErreur(error));
     bouton.disabled = false;
   }
 }
 
+// ACTUALISER
 refreshBtn?.addEventListener("click", async () => {
   await chargerCommercants();
   await chargerCoordonneesPaiement();
