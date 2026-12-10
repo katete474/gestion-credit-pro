@@ -3,7 +3,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 
 import {
   getAuth,
-  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -32,6 +33,11 @@ const ADMIN_EMAIL = "adralbakatetekabango@gmail.com";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+provider.setCustomParameters({
+  prompt: "select_account"
+});
 
 const $ = id => document.getElementById(id);
 
@@ -45,6 +51,14 @@ const logoutBtn = $("logoutBtn");
 const refreshBtn = $("refreshBtn");
 const merchantList = $("merchantList");
 
+// Préparer l'écran de connexion Google
+if (emailInput) emailInput.style.display = "none";
+if (passwordInput) passwordInput.style.display = "none";
+
+if (loginBtn) {
+  loginBtn.textContent = "Se connecter avec Google";
+}
+
 function afficherMessage(texte, erreur = false) {
   if (!loginMessage) return;
   loginMessage.textContent = texte;
@@ -53,7 +67,7 @@ function afficherMessage(texte, erreur = false) {
 
 function afficherConnexion() {
   login?.classList.remove("hidden");
-  if (dashboard) dashboard.classList.add("hidden");
+  dashboard?.classList.add("hidden");
 }
 
 function afficherTableau() {
@@ -74,9 +88,7 @@ function securiser(texte) {
 function dateTexte(date) {
   if (!date) return "Date non disponible";
 
-  const d = date.toDate
-    ? date.toDate()
-    : new Date(date);
+  const d = date.toDate ? date.toDate() : new Date(date);
 
   return isNaN(d.getTime())
     ? "Date inconnue"
@@ -87,72 +99,49 @@ function expliquerErreur(error) {
   console.error("Erreur Firebase :", error);
 
   const code = error?.code || "";
-  const details = error?.message || "Erreur inconnue";
 
-  if (code === "permission-denied") {
-    return "Accès refusé par Firestore. Vérifiez les règles et le compte administrateur.";
-  }
+  const erreurs = {
+    "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la connexion.",
+    "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pop-up.",
+    "auth/unauthorized-domain": "Le domaine GitHub Pages n'est pas autorisé dans Firebase.",
+    "auth/operation-not-allowed": "La connexion Google n'est pas activée dans Firebase.",
+    "auth/network-request-failed": "Vérifiez votre connexion Internet.",
+    "permission-denied": "Accès refusé par Firestore. Vérifiez les règles de sécurité."
+  };
 
-  if (code === "unavailable") {
-    return "Connexion à Firebase indisponible. Vérifiez Internet.";
-  }
-
-  if (code === "unauthenticated") {
-    return "Votre connexion administrateur a expiré. Reconnectez-vous.";
-  }
-
-  return "Erreur Firebase (" + code + ") : " + details;
+  return erreurs[code] ||
+    "Erreur Firebase (" + code + ") : " +
+    (error?.message || "Erreur inconnue");
 }
 
-/* CONNEXION ADMINISTRATEUR */
-
+// CONNEXION AVEC GOOGLE
 loginBtn?.addEventListener("click", async () => {
-  const email = emailInput?.value.trim().toLowerCase();
-  const password = passwordInput?.value;
-
-  if (!email || !password) {
-    afficherMessage("Veuillez remplir les deux champs.", true);
-    return;
-  }
-
   loginBtn.disabled = true;
-  afficherMessage("Connexion en cours...");
+  afficherMessage("Ouverture de la connexion Google...");
 
   try {
-    const resultat = await signInWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
+    const resultat = await signInWithPopup(auth, provider);
+    const email = resultat.user.email?.toLowerCase();
 
-    if (resultat.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+    if (email !== ADMIN_EMAIL) {
       await signOut(auth);
-      afficherMessage("Accès refusé : compte non autorisé.", true);
+      afficherMessage(
+        "Accès refusé. Utilisez le compte Google administrateur autorisé.",
+        true
+      );
       return;
     }
 
-    passwordInput.value = "";
-  } catch (error) {
-    const erreurs = {
-      "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
-      "auth/user-not-found": "Compte administrateur introuvable.",
-      "auth/wrong-password": "Mot de passe incorrect.",
-      "auth/invalid-email": "Adresse e-mail invalide.",
-      "auth/too-many-requests": "Trop de tentatives. Réessayez plus tard.",
-      "auth/operation-not-allowed": "Activez la connexion e-mail/mot de passe dans Firebase."
-    };
+    afficherMessage("Connexion Google réussie.");
 
-    afficherMessage(
-      erreurs[error.code] || expliquerErreur(error),
-      true
-    );
+  } catch (error) {
+    afficherMessage(expliquerErreur(error), true);
   } finally {
     loginBtn.disabled = false;
   }
 });
 
-/* DÉCONNEXION */
-
+// DÉCONNEXION
 logoutBtn?.addEventListener("click", async () => {
   try {
     await signOut(auth);
@@ -163,17 +152,15 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
-/* CHARGEMENT DES COMMERCANTS ET DEMANDES */
-
+// CHARGEMENT DES COMMERCANTS
 async function chargerCommercants() {
   if (!merchantList) return;
 
-  merchantList.textContent = "Chargement des commerçants et demandes...";
+  merchantList.textContent =
+    "Chargement des commerçants et abonnements...";
 
   try {
-    const resultat = await getDocs(
-      collection(db, "commercants")
-    );
+    const resultat = await getDocs(collection(db, "commercants"));
 
     if (resultat.empty) {
       merchantList.textContent = "Aucun commerçant enregistré.";
@@ -269,8 +256,7 @@ async function chargerCommercants() {
   }
 }
 
-/* VALIDATION OU REFUS D'UNE DEMANDE */
-
+// VALIDATION OU REFUS D'UN ABONNEMENT
 async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   const action = accepter ? "valider" : "refuser";
 
@@ -301,21 +287,18 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
         debut.getTime() + duree * 24 * 60 * 60 * 1000
       );
 
-      await updateDoc(
-        doc(db, "commercants", uid),
-        {
-          statut: "actif",
-          debutAbonnement: debut.toISOString(),
-          finAbonnement: fin.toISOString()
-        }
-      );
+      await updateDoc(doc(db, "commercants", uid), {
+        statut: "actif",
+        debutAbonnement: debut.toISOString(),
+        finAbonnement: fin.toISOString()
+      });
 
       await updateDoc(demandeRef, {
         status: "approuve",
         dateValidation: serverTimestamp()
       });
 
-      alert("Demande validée. Le commerce est maintenant marqué actif.");
+      alert("Paiement validé. Le commerce est marqué actif.");
 
     } else {
       await updateDoc(demandeRef, {
@@ -334,12 +317,10 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   }
 }
 
-/* ACTUALISER */
-
+// ACTUALISER LES DEMANDES
 refreshBtn?.addEventListener("click", chargerCommercants);
 
-/* SURVEILLANCE DE LA CONNEXION */
-
+// SURVEILLER LA CONNEXION
 onAuthStateChanged(auth, async user => {
   if (!user) {
     afficherConnexion();
@@ -349,12 +330,11 @@ onAuthStateChanged(auth, async user => {
   if (user.email?.toLowerCase() !== ADMIN_EMAIL) {
     await signOut(auth);
     afficherConnexion();
-    afficherMessage("Accès refusé : compte non autorisé.", true);
+    afficherMessage("Accès refusé : compte Google non autorisé.", true);
     return;
   }
 
   afficherTableau();
-  afficherMessage("Administrateur autorisé.");
+  afficherMessage("Administrateur connecté avec Google.");
   await chargerCommercants();
 });
-  
