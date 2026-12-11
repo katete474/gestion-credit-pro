@@ -1,4 +1,3 @@
-
 /* =========================================================
    GESTION CRÉDIT PRO
    Version : restauration de session et identifiant commerçant
@@ -29,7 +28,8 @@ import {
   getDocs,
   runTransaction,
   serverTimestamp,
-  deleteDoc
+  deleteDoc,
+  Timestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 /* 1. CONFIGURATION FIREBASE */
@@ -370,6 +370,31 @@ async function creerCompteCommercant(event) {
 
     await ouvrirCommerce(identifiant);
 
+  } catch (error) {in-use"
+        ) {
+          if (ancienCompteAnonyme) throw error;
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    if (!resultat) {
+      throw new Error("Impossible de générer un identifiant disponible.");
+    }
+
+    uid = resultat.user.uid;
+    identifiantCompte = identifiant;
+
+    alert(
+      "Votre compte est créé.\n\nVotre identifiant est : " +
+      identifiant +
+      "\n\nGardez cet identifiant précieusement."
+    );
+
+    await ouvrirCommerce(identifiant);
+
   } catch (error) {
     message("auth-message", messageErreurAuth(error), true);
 
@@ -458,24 +483,29 @@ async function deconnecterCommerce() {
 
 /* 5. VÉRIFICATION AUTOMATIQUE DE L'ABONNEMENT */
 
+function convertirDateAbonnement(valeur) {
+  if (!valeur) return null;
+  const date = typeof valeur.toDate === "function"
+    ? valeur.toDate()
+    : valeur instanceof Date ? valeur : new Date(valeur);
+  return date instanceof Date && !Number.isNaN(date.getTime())
+    ? date
+    : null;
+}
+
 function dateFinAbonnement() {
   if (!commerce) return null;
 
   let valeur = null;
-
   if (commerce.statut === "actif") {
-    valeur = commerce.finAbonnement;
+    valeur = commerce.finAbonnementTimestamp || commerce.finAbonnement;
   } else if (commerce.statut === "essai") {
-    valeur = commerce.finEssai;
+    valeur = commerce.finEssaiTimestamp || commerce.finEssai;
   } else {
-    valeur = commerce.finAbonnement || commerce.finEssai;
+    valeur = commerce.finAbonnementTimestamp || commerce.finAbonnement ||
+      commerce.finEssaiTimestamp || commerce.finEssai;
   }
-
-  if (!valeur) return null;
-
-  const date = new Date(valeur);
-
-  return Number.isNaN(date.getTime()) ? null : date;
+  return convertirDateAbonnement(valeur);
 }
 
 function abonnementDoitEtreBloque() {
@@ -682,34 +712,13 @@ async function creerCommerce(event) {
 
   uid = utilisateur.uid;
 
-  const nom = $("nom").value.trim();
-  const telephone = $("telephone").value.trim();
-
-  if (!nom || !telephone) {
-    alert("Veuillez renseigner le nom et le téléphone.");
-    return;
-  }
-
-  try {
-    const maintenant = new Date();
-
-    const debutEssai = maintenant.toISOString();
-
-    const finEssai = new Date(
-      maintenant.getTime() + 3 * 24 * 60 * 60 * 1000
-    ).toISOString();
-
-    abonnementBloque = false;
-
-    commerce = {
-      uid,
-      identifiant: identifiantCompte || "",
-      nom,
-      telephone,
+  const nom = $("nom").value.trim();  telephone,
       dateCreation: serverTimestamp(),
       statut: "essai",
       debutEssai,
       finEssai,
+      debutEssaiTimestamp: Timestamp.fromDate(maintenant),
+      finEssaiTimestamp: Timestamp.fromDate(finEssaiDate),
       derniereActivite: serverTimestamp()
     };
 
@@ -1040,7 +1049,7 @@ function afficherDettes() {
           <p>Montant initial : ${montant(d.montant)} ${escapeHTML(d.monnaie)}</p>
           <p>Déjà payé : ${montant(d.montantPaye || 0)} ${escapeHTML(d.monnaie)}</p>
           <p>Solde restant : <strong>${montant(solde)} ${escapeHTML(d.monnaie)}</strong></p>
-          <p>Statut : ${solde <= 0 ? "Payée" : "En cours"}</p>
+          <p>Statut :{solde <= 0 ? "Payée" : "En cours"}</p>
           <small>${dateTexte(d.dateCreation)}</small>
         </div>
       `;
