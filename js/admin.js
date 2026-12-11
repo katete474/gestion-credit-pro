@@ -57,7 +57,14 @@ const numeroAirtel = $("numeroAirtel");
 const savePaymentBtn = $("savePaymentBtn");
 const paymentMessage = $("paymentMessage");
 
+const merchantStats = $("merchantStats");
+const merchantSearch = $("merchantSearch");
+const merchantFilter = $("merchantFilter");
+
 const paymentRef = doc(db, "parametres", "paiements");
+
+let merchantsCache = [];
+let demandesCache = {};
 
 if (emailInput) emailInput.style.display = "none";
 if (passwordInput) passwordInput.style.display = "none";
@@ -95,10 +102,24 @@ function securiser(texte) {
   })[c]);
 }
 
+function dateValeur(date) {
+  if (!date) return 0;
+
+  const d = date.toDate
+    ? date.toDate()
+    : new Date(date);
+
+  const valeur = d.getTime();
+
+  return Number.isFinite(valeur) ? valeur : 0;
+}
+
 function dateTexte(date) {
   if (!date) return "Date non disponible";
 
-  const d = date.toDate ? date.toDate() : new Date(date);
+  const d = date.toDate
+    ? date.toDate()
+    : new Date(date);
 
   return isNaN(d.getTime())
     ? "Date inconnue"
@@ -124,7 +145,10 @@ function expliquerErreur(error) {
     (error?.message || "Erreur inconnue");
 }
 
-// CONNEXION GOOGLE
+/* =========================================
+   1. CONNEXION ADMINISTRATEUR
+========================================= */
+
 loginBtn?.addEventListener("click", async () => {
   loginBtn.disabled = true;
   afficherMessage("Ouverture de la connexion Google...");
@@ -135,7 +159,10 @@ loginBtn?.addEventListener("click", async () => {
 
     if (email !== ADMIN_EMAIL) {
       await signOut(auth);
-      afficherMessage("Accès refusé. Utilisez le compte administrateur autorisé.", true);
+      afficherMessage(
+        "Accès refusé. Utilisez le compte administrateur autorisé.",
+        true
+      );
       return;
     }
 
@@ -147,7 +174,10 @@ loginBtn?.addEventListener("click", async () => {
   }
 });
 
-// CHARGER LES COORDONNÉES DE PAIEMENT
+/* =========================================
+   2. COORDONNÉES DE PAIEMENT
+========================================= */
+
 async function chargerCoordonneesPaiement() {
   afficherMessagePaiement("Chargement des coordonnées...");
 
@@ -157,9 +187,14 @@ async function chargerCoordonneesPaiement() {
     if (resultat.exists()) {
       const donnees = resultat.data();
 
-      beneficiaire.value = donnees.beneficiaire || "ALBERT KATETE KABANGO";
-      numeroOrange.value = donnees.orange || "0985699830";
-      numeroAirtel.value = donnees.airtel || "0895356974";
+      beneficiaire.value =
+        donnees.beneficiaire || "ALBERT KATETE KABANGO";
+
+      numeroOrange.value =
+        donnees.orange || "0985699830";
+
+      numeroAirtel.value =
+        donnees.airtel || "0895356974";
     } else {
       beneficiaire.value = "ALBERT KATETE KABANGO";
       numeroOrange.value = "0985699830";
@@ -172,14 +207,16 @@ async function chargerCoordonneesPaiement() {
   }
 }
 
-// ENREGISTRER OU MODIFIER LES COORDONNÉES
 savePaymentBtn?.addEventListener("click", async () => {
   const nom = beneficiaire.value.trim();
   const orange = numeroOrange.value.trim();
   const airtel = numeroAirtel.value.trim();
 
   if (!nom || !orange || !airtel) {
-    afficherMessagePaiement("Veuillez remplir les trois champs.", true);
+    afficherMessagePaiement(
+      "Veuillez remplir les trois champs.",
+      true
+    );
     return;
   }
 
@@ -187,7 +224,10 @@ savePaymentBtn?.addEventListener("click", async () => {
     !/^[0-9+\s()-]{8,20}$/.test(orange) ||
     !/^[0-9+\s()-]{8,20}$/.test(airtel)
   ) {
-    afficherMessagePaiement("Vérifiez le format des deux numéros.", true);
+    afficherMessagePaiement(
+      "Vérifiez le format des deux numéros.",
+      true
+    );
     return;
   }
 
@@ -197,12 +237,14 @@ savePaymentBtn?.addEventListener("click", async () => {
   try {
     await setDoc(paymentRef, {
       beneficiaire: nom,
-      orange: orange,
-      airtel: airtel,
+      orange,
+      airtel,
       updatedAt: serverTimestamp()
     }, { merge: true });
 
-    afficherMessagePaiement("Coordonnées enregistrées avec succès.");
+    afficherMessagePaiement(
+      "Coordonnées enregistrées avec succès."
+    );
   } catch (error) {
     afficherMessagePaiement(expliquerErreur(error), true);
   } finally {
@@ -210,7 +252,10 @@ savePaymentBtn?.addEventListener("click", async () => {
   }
 });
 
-// DÉCONNEXION
+/* =========================================
+   3. DÉCONNEXION
+========================================= */
+
 logoutBtn?.addEventListener("click", async () => {
   try {
     await signOut(auth);
@@ -221,7 +266,108 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
-// ANNULER L'ABONNEMENT D'UN COMMERÇANT
+/* =========================================
+   4. CALCUL DES STATISTIQUES
+========================================= */
+
+function analyserCommerce(commerce) {
+  const maintenant = Date.now();
+
+  const finEssai = dateValeur(commerce.finEssai);
+  const finAbonnement = dateValeur(commerce.finAbonnement);
+  const derniereActivite = dateValeur(commerce.derniereActivite);
+
+  const statut = String(commerce.statut || "").toLowerCase();
+
+  const essai =
+    statut === "essai" &&
+    finEssai > maintenant;
+
+  const abonnementActif =
+    statut === "actif" &&
+    finAbonnement > maintenant;
+
+  const suspendu = statut === "suspendu";
+
+  const expire =
+    statut === "expire" ||
+    (statut === "actif" && finAbonnement > 0 &&
+      finAbonnement <= maintenant) ||
+    (statut === "essai" && finEssai > 0 &&
+      finEssai <= maintenant);
+
+  const recent =
+    derniereActivite > 0 &&
+    maintenant - derniereActivite <= 7 * 24 * 60 * 60 * 1000;
+
+  return {
+    essai,
+    abonnementActif,
+    suspendu,
+    expire,
+    recent
+  };
+}
+
+function afficherStatistiques() {
+  if (!merchantStats) return;
+
+  const statistiques = {
+    total: merchantsCache.length,
+    active: 0,
+    trial: 0,
+    expired: 0,
+    suspended: 0,
+    recent: 0
+  };
+
+  merchantsCache.forEach(item => {
+    const etat = analyserCommerce(item.commerce);
+
+    if (etat.abonnementActif) statistiques.active++;
+    if (etat.essai) statistiques.trial++;
+    if (etat.expire) statistiques.expired++;
+    if (etat.suspendu) statistiques.suspended++;
+    if (etat.recent) statistiques.recent++;
+  });
+
+  merchantStats.innerHTML = `
+    <div class="stat-card">
+      <span>Total inscrits</span>
+      <strong>${statistiques.total}</strong>
+    </div>
+
+    <div class="stat-card">
+      <span>Abonnements actifs</span>
+      <strong>${statistiques.active}</strong>
+    </div>
+
+    <div class="stat-card">
+      <span>Essais gratuits</span>
+      <strong>${statistiques.trial}</strong>
+    </div>
+
+    <div class="stat-card">
+      <span>Abonnements expirés</span>
+      <strong>${statistiques.expired}</strong>
+    </div>
+
+    <div class="stat-card">
+      <span>Comptes suspendus</span>
+      <strong>${statistiques.suspended}</strong>
+    </div>
+
+    <div class="stat-card">
+      <span>Actifs ces 7 derniers jours</span>
+      <strong>${statistiques.recent}</strong>
+    </div>
+  `;
+}
+
+/* =========================================
+   5. ANNULER UN ABONNEMENT
+========================================= */
+
 async function annulerAbonnement(uid, bouton) {
   const confirmation = confirm(
     "ATTENTION ! Voulez-vous vraiment annuler l'abonnement de ce commerçant ?\n\n" +
@@ -237,10 +383,13 @@ async function annulerAbonnement(uid, bouton) {
     await updateDoc(doc(db, "commercants", uid), {
       statut: "suspendu",
       dateAnnulationAbonnement: serverTimestamp(),
-      motifAnnulationAbonnement: "Abonnement annulé par l'administrateur"
+      motifAnnulationAbonnement:
+        "Abonnement annulé par l'administrateur"
     });
 
-    alert("Abonnement annulé. L'accès du commerçant sera bloqué par l'application.");
+    alert(
+      "Abonnement annulé. L'accès du commerçant sera bloqué par l'application."
+    );
 
     await chargerCommercants();
   } catch (error) {
@@ -250,21 +399,98 @@ async function annulerAbonnement(uid, bouton) {
   }
 }
 
-// CHARGER LES COMMERCANTS
+/* =========================================
+   6. RECHERCHE ET FILTRES
+========================================= */
+
+function afficherCommercantsFiltres() {
+  if (!merchantList) return;
+
+  const recherche =
+    (merchantSearch?.value || "").trim().toLowerCase();
+
+  const filtre = merchantFilter?.value || "all";
+
+  const resultats = merchantsCache.filter(item => {
+    const commerce = item.commerce;
+    const uid = item.uid;
+
+    const texteRecherche = [
+      commerce.nom || "",
+      commerce.telephone || "",
+      uid
+    ].join(" ").toLowerCase();
+
+    const correspondRecherche =
+      !recherche || texteRecherche.includes(recherche);
+
+    const etat = analyserCommerce(commerce);
+
+    let correspondFiltre = true;
+
+    if (filtre === "active") {
+      correspondFiltre = etat.abonnementActif;
+    } else if (filtre === "trial") {
+      correspondFiltre = etat.essai;
+    } else if (filtre === "expired") {
+      correspondFiltre = etat.expire;
+    } else if (filtre === "suspended") {
+      correspondFiltre = etat.suspendu;
+    } else if (filtre === "recent") {
+      correspondFiltre = etat.recent;
+    }
+
+    return correspondRecherche && correspondFiltre;
+  });
+
+  if (!resultats.length) {
+    merchantList.innerHTML =
+      "<p>Aucun commerçant ne correspond à votre recherche.</p>";
+    return;
+  }
+
+  merchantList.innerHTML = "";
+
+  resultats.forEach(item => {
+    const carte = item.element.cloneNode(true);
+    merchantList.appendChild(carte);
+  });
+}
+
+merchantSearch?.addEventListener(
+  "input",
+  afficherCommercantsFiltres
+);
+
+merchantFilter?.addEventListener(
+  "change",
+  afficherCommercantsFiltres
+);
+
+/* =========================================
+   7. CHARGER TOUS LES COMMERCANTS
+========================================= */
+
 async function chargerCommercants() {
   if (!merchantList) return;
 
-  merchantList.textContent = "Chargement des commerçants et abonnements...";
+  merchantList.textContent =
+    "Chargement des commerçants et abonnements...";
 
   try {
-    const resultat = await getDocs(collection(db, "commercants"));
+    const resultat = await getDocs(
+      collection(db, "commercants")
+    );
+
+    merchantsCache = [];
+    demandesCache = {};
 
     if (resultat.empty) {
-      merchantList.textContent = "Aucun commerçant enregistré.";
+      afficherStatistiques();
+      merchantList.textContent =
+        "Aucun commerçant enregistré.";
       return;
     }
-
-    merchantList.innerHTML = "";
 
     for (const commerceDoc of resultat.docs) {
       const uid = commerceDoc.id;
@@ -273,31 +499,71 @@ async function chargerCommercants() {
       const carte = document.createElement("div");
       carte.className = "item";
 
+      const etat = analyserCommerce(commerce);
+
+      let statutAffiche = commerce.statut || "Inconnu";
+
+      if (etat.abonnementActif) {
+        statutAffiche = "Abonnement actif";
+      } else if (etat.essai) {
+        statutAffiche = "Essai gratuit en cours";
+      } else if (etat.suspendu) {
+        statutAffiche = "Suspendu";
+      } else if (etat.expire) {
+        statutAffiche = "Expiré";
+      }
+
       carte.innerHTML = `
-        <h3>${securiser(commerce.nom || "Commerce sans nom")}</h3>
-        <p>Téléphone : ${securiser(commerce.telephone || "Non renseigné")}</p>
-        <p>Statut : <strong>${securiser(commerce.statut || "Inconnu")}</strong></p>
-        <p>Identifiant : ${securiser(uid)}</p>
-        <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
-        <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
-        <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
+        <h3 class="merchant-title">
+          ${securiser(commerce.nom || "Commerce sans nom")}
+        </h3>
+
+        <p>Téléphone :
+          ${securiser(commerce.telephone || "Non renseigné")}
+        </p>
+
+        <p>Statut :
+          <strong>${securiser(statutAffiche)}</strong>
+        </p>
+
+        <p>Identifiant :
+          ${securiser(uid)}
+        </p>
+
+        <p>Création :
+          ${securiser(dateTexte(commerce.dateCreation))}
+        </p>
+
+        <p>Fin de l'essai :
+          ${securiser(dateTexte(commerce.finEssai))}
+        </p>
+
+        <p>Début abonnement :
+          ${securiser(dateTexte(commerce.debutAbonnement))}
+        </p>
+
+        <p>Fin abonnement :
+          ${securiser(dateTexte(commerce.finAbonnement))}
+        </p>
+
+        <p>Dernière activité :
+          ${securiser(dateTexte(commerce.derniereActivite))}
+        </p>
+
         <div class="actions-abonnement"></div>
+
         <h4>Demandes d'abonnement</h4>
         <div class="demandes">Chargement des demandes...</div>
       `;
 
-      merchantList.appendChild(carte);
+      const zoneActions =
+        carte.querySelector(".actions-abonnement");
 
-      // BOUTON D'ANNULATION
-      const zoneActions = carte.querySelector(".actions-abonnement");
-
-      if (commerce.statut === "actif") {
+      if (etat.abonnementActif) {
         const annulerBtn = document.createElement("button");
 
         annulerBtn.textContent = "Annuler l'abonnement";
         annulerBtn.className = "reject";
-        annulerBtn.style.backgroundColor = "#c62828";
-        annulerBtn.style.color = "#ffffff";
 
         annulerBtn.addEventListener("click", () => {
           annulerAbonnement(uid, annulerBtn);
@@ -305,7 +571,7 @@ async function chargerCommercants() {
 
         zoneActions.appendChild(annulerBtn);
 
-      } else if (commerce.statut === "suspendu") {
+      } else if (etat.suspendu) {
         const texte = document.createElement("p");
         texte.textContent = "Abonnement annulé ou suspendu.";
         texte.style.color = "#c62828";
@@ -313,7 +579,7 @@ async function chargerCommercants() {
 
         zoneActions.appendChild(texte);
 
-      } else if (commerce.statut === "expire") {
+      } else if (etat.expire) {
         const texte = document.createElement("p");
         texte.textContent = "Abonnement expiré.";
         texte.style.color = "#c62828";
@@ -325,58 +591,109 @@ async function chargerCommercants() {
 
       try {
         const demandesResultat = await getDocs(
-          collection(db, "commercants", uid, "demandesAbonnement")
+          collection(
+            db,
+            "commercants",
+            uid,
+            "demandesAbonnement"
+          )
         );
 
-        if (demandesResultat.empty) {
-          zoneDemandes.textContent = "Aucune demande d'abonnement.";
-          continue;
-        }
+        const demandes = [];
 
-        zoneDemandes.innerHTML = "";
+        demandesResultat.forEach(demandeDoc => {
+          demandes.push({
+            id: demandeDoc.id,
+            data: demandeDoc.data()
+          });
+        });
 
-        for (const demandeDoc of demandesResultat.docs) {
-          const demande = demandeDoc.data();
-          const demandeId = demandeDoc.id;
-          const statut = demande.status || "en_attente";
+        demandesCache[uid] = demandes;
 
-          const bloc = document.createElement("div");
-          bloc.className = "item";
+        if (!demandes.length) {
+          zoneDemandes.textContent =
+            "Aucune demande d'abonnement.";
+        } else {
+          zoneDemandes.innerHTML = "";
 
-          bloc.innerHTML = `
-            <p><strong>Durée :</strong> ${securiser(demande.duree)} jours</p>
-            <p><strong>Montant :</strong> ${securiser(demande.montant)} FC</p>
-            <p><strong>Opérateur :</strong> ${securiser(demande.operateur)}</p>
-            <p><strong>Référence :</strong> ${securiser(demande.reference)}</p>
-            <p><strong>Preuve :</strong> ${securiser(demande.preuve || "Non fournie")}</p>
-            <p><strong>Statut :</strong> ${securiser(statut)}</p>
-            <p><strong>Date :</strong> ${securiser(dateTexte(demande.dateCreation))}</p>
-            <div class="actions"></div>
-          `;
+          demandes.forEach(element => {
+            const demande = element.data;
+            const demandeId = element.id;
+            const statut = demande.status || "en_attente";
 
-          const actions = bloc.querySelector(".actions");
+            const bloc = document.createElement("div");
+            bloc.className = "item";
 
-          if (statut === "en_attente") {
-            const accepter = document.createElement("button");
-            accepter.textContent = "Valider le paiement";
-            accepter.className = "approve";
+            bloc.innerHTML = `
+              <p><strong>Durée :</strong>
+                ${securiser(demande.duree)} jours
+              </p>
 
-            accepter.addEventListener("click", () => {
-              traiterDemande(uid, demandeId, demande, true, accepter);
-            });
+              <p><strong>Montant :</strong>
+                ${securiser(demande.montant)} FC
+              </p>
 
-            const refuser = document.createElement("button");
-            refuser.textContent = "Refuser la demande";
-            refuser.className = "reject";
+              <p><strong>Opérateur :</strong>
+                ${securiser(demande.operateur)}
+              </p>
 
-            refuser.addEventListener("click", () => {
-              traiterDemande(uid, demandeId, demande, false, refuser);
-            });
+              <p><strong>Référence :</strong>
+                ${securiser(demande.reference)}
+              </p>
 
-            actions.append(accepter, refuser);
-          }
+              <p><strong>Preuve :</strong>
+                ${securiser(demande.preuve || "Non fournie")}
+              </p>
 
-          zoneDemandes.appendChild(bloc);
+              <p><strong>Statut :</strong>
+                ${securiser(statut)}
+              </p>
+
+              <p><strong>Date :</strong>
+                ${securiser(dateTexte(demande.dateCreation))}
+              </p>
+
+              <div class="actions"></div>
+            `;
+
+            const actions = bloc.querySelector(".actions");
+
+            if (statut === "en_attente") {
+              const accepter = document.createElement("button");
+
+              accepter.textContent = "Valider le paiement";
+              accepter.className = "approve";
+
+              accepter.addEventListener("click", () => {
+                traiterDemande(
+                  uid,
+                  demandeId,
+                  demande,
+                  true,
+                  accepter
+                );
+              });
+
+              const refuser = document.createElement("button");
+
+              refuser.textContent = "Refuser la demande";
+              refuser.className = "reject";
+
+              refuser.addEventListener("click", () => {
+                traiterDemande(
+                  uid,
+                  demandeId,
+                  demande,
+                  false,
+                  refuser
+                );
+              });
+
+              actions.append(accepter, refuser);
+            }
+
+            zoneDemandes.appendChild(bloc);
+          });
         }
 
       } catch (error) {
@@ -384,15 +701,34 @@ async function chargerCommercants() {
         zoneDemandes.textContent =
           "Erreur de lecture des demandes : " + error.message;
       }
+
+      merchantsCache.push({
+        uid,
+        commerce,
+        element: carte
+      });
     }
 
+    afficherStatistiques();
+    afficherCommercantsFiltres();
+
   } catch (error) {
+    console.error(error);
     merchantList.textContent = expliquerErreur(error);
   }
 }
 
-// VALIDER OU REFUSER UN ABONNEMENT
-async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
+/* =========================================
+   8. VALIDER OU REFUSER UN ABONNEMENT
+========================================= */
+
+async function traiterDemande(
+  uid,
+  demandeId,
+  demande,
+  accepter,
+  bouton
+) {
   const action = accepter ? "valider" : "refuser";
 
   if (!confirm("Voulez-vous vraiment " + action + " cette demande ?")) {
@@ -414,15 +750,18 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
       const duree = Number(demande.duree);
 
       if (!Number.isFinite(duree) || duree <= 0) {
-        throw new Error("La durée de cette demande est invalide.");
+        throw new Error(
+          "La durée de cette demande est invalide."
+        );
       }
 
       const debut = new Date();
+
       const fin = new Date(
-        debut.getTime() + duree * 24 * 60 * 60 * 1000
+        debut.getTime() +
+        duree * 24 * 60 * 60 * 1000
       );
 
-      // ACTIVER OU RENOUVELER L'ABONNEMENT
       await updateDoc(doc(db, "commercants", uid), {
         statut: "actif",
         debutAbonnement: debut.toISOString(),
@@ -436,7 +775,9 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
         dateValidation: serverTimestamp()
       });
 
-      alert("Paiement validé. L'abonnement est maintenant actif.");
+      alert(
+        "Paiement validé. L'abonnement est maintenant actif."
+      );
 
     } else {
       await updateDoc(demandeRef, {
@@ -455,13 +796,27 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   }
 }
 
-// ACTUALISER
+/* =========================================
+   9. ACTUALISER LES DONNÉES
+========================================= */
+
 refreshBtn?.addEventListener("click", async () => {
-  await chargerCommercants();
-  await chargerCoordonneesPaiement();
+  refreshBtn.disabled = true;
+  refreshBtn.textContent = "Actualisation...";
+
+  try {
+    await chargerCoordonneesPaiement();
+    await chargerCommercants();
+  } finally {
+    refreshBtn.disabled = false;
+    refreshBtn.textContent = "Actualiser les données";
+  }
 });
 
-// SURVEILLER LA CONNEXION
+/* =========================================
+   10. SURVEILLER LA CONNEXION
+========================================= */
+
 onAuthStateChanged(auth, async user => {
   if (!user) {
     afficherConnexion();
@@ -471,12 +826,20 @@ onAuthStateChanged(auth, async user => {
   if (user.email?.toLowerCase() !== ADMIN_EMAIL) {
     await signOut(auth);
     afficherConnexion();
-    afficherMessage("Accès refusé : compte Google non autorisé.", true);
+
+    afficherMessage(
+      "Accès refusé : compte Google non autorisé.",
+      true
+    );
+
     return;
   }
 
   afficherTableau();
-  afficherMessage("Administrateur connecté avec Google.");
+
+  afficherMessage(
+    "Administrateur connecté avec Google."
+  );
 
   await chargerCoordonneesPaiement();
   await chargerCommercants();
