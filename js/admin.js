@@ -17,6 +17,8 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
+  writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -61,6 +63,131 @@ const merchantStats = $("merchantStats");
 const merchantSearch = $("merchantSearch");
 const merchantFilter = $("merchantFilter");
 
+let deleteSelectedBtn = null;
+let selectionMessage = null;
+const selectedMerchantUids = new Set();
+
+function installerNettoyageUI() {
+  if (!merchantList || $("cleanupPanel")) return;
+
+  const panel = document.createElement("section");
+  panel.id = "cleanupPanel";
+  panel.className = "payment-box";
+  panel.innerHTML = `
+    <h2>Nettoyage manuel des anciens comptes</h2>
+    <p class="muted">
+      Sélectionnez les comptes à nettoyer. Cela supprime les données
+      Firestore du commerce, mais PAS son compte Firebase Authentication.
+    </p>
+    <p id="selectionMessage">Aucun compte sélectionné.</p>
+    <button id="deleteSelectedBtn" class="reject" disabled>
+      Nettoyer les données sélectionnées
+    </button>
+  `;
+
+  merchantList.parentNode.insertBefore(panel, merchantList);
+  deleteSelectedBtn = $("deleteSelectedBtn");
+  selectionMessage = $("selectionMessage");
+
+  deleteSelectedBtn.addEventListener(
+    "click",
+    nettoyerComptesSelectionnes
+  );
+}
+
+function actualiserSelection() {
+  const n = selectedMerchantUids.size;
+
+  if (selectionMessage) {
+    selectionMessage.textContent = n
+      ? n + " compte(s) sélectionné(s)."
+      : "Aucun compte sélectionné.";
+  }
+
+  if (deleteSelectedBtn) {
+    deleteSelectedBtn.disabled = n === 0;
+    deleteSelectedBtn.textContent = n
+      ? "Nettoyer les données de " + n + " compte(s)"
+      : "Nettoyer les données sélectionnées";
+  }
+}
+
+async function supprimerSousCollection(uid, nom) {
+  const snap = await getDocs(
+    collection(db, "commercants", uid, nom)
+  );
+
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const lot = writeBatch(db);
+
+    snap.docs.slice(i, i + 400).forEach(d => {
+      lot.delete(d.ref);
+    });
+
+    await lot.commit();
+  }
+}
+
+async function nettoyerComptesSelectionnes() {
+  const uids = Array.from(selectedMerchantUids);
+
+  if (!uids.length) return;
+
+  if (!confirm(
+    "ATTENTION : supprimer les données Firestore de " + uids.length +
+    " commerce(s) : clients, dettes, remboursements et demandes d'abonnement.\n\n" +
+    "Action irréversible. Le compte Firebase Authentication ne sera PAS supprimé. Continuer ?"
+  )) return;
+
+  if (
+    prompt('Tapez exactement SUPPRIMER pour confirmer :') !==
+    "SUPPRIMER"
+  ) {
+    alert("Opération annulée.");
+    return;
+  }
+
+  deleteSelectedBtn.disabled = true;
+  deleteSelectedBtn.textContent = "Nettoyage en cours...";
+
+  let ok = 0;
+  const erreurs = [];
+
+  for (const uid of uids) {
+    try {
+      for (const nom of [
+        "clients",
+        "dettes",
+        "remboursements",
+        "demandesAbonnement"
+      ]) {
+        await supprimerSousCollection(uid, nom);
+      }
+
+      await deleteDoc(doc(db, "commercants", uid));
+
+      selectedMerchantUids.delete(uid);
+      ok++;
+
+    } catch (e) {
+      console.error("Erreur nettoyage", uid, e);
+      erreurs.push(
+        uid + " : " + (e.message || e.code || "Erreur")
+      );
+    }
+  }
+
+  await chargerCommercants();
+  actualiserSelection();
+
+  alert(erreurs.length
+    ? ok + " compte(s) nettoyé(s). Échecs :\n" +
+      erreurs.join("\n") +
+      "\nDes documents peuvent déjà avoir été supprimés."
+    : ok + " compte(s) nettoyé(s). Les comptes Firebase Authentication existent toujours."
+  );
+}
+
 const paymentRef = doc(db, "parametres", "paiements");
 
 let merchantsCache = [];
@@ -72,12 +199,14 @@ if (loginBtn) loginBtn.textContent = "Se connecter avec Google";
 
 function afficherMessage(texte, erreur = false) {
   if (!loginMessage) return;
+
   loginMessage.textContent = texte;
   loginMessage.style.color = erreur ? "#c62828" : "#16803c";
 }
 
 function afficherMessagePaiement(texte, erreur = false) {
   if (!paymentMessage) return;
+
   paymentMessage.textContent = texte;
   paymentMessage.style.color = erreur ? "#c62828" : "#16803c";
 }
@@ -132,12 +261,18 @@ function expliquerErreur(error) {
   const code = error?.code || "";
 
   const erreurs = {
-    "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la connexion.",
-    "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google.",
-    "auth/unauthorized-domain": "Le domaine GitHub Pages n'est pas autorisé dans Firebase.",
-    "auth/operation-not-allowed": "La connexion Google n'est pas activée dans Firebase.",
-    "auth/network-request-failed": "Vérifiez votre connexion Internet.",
-    "permission-denied": "Accès refusé par les règles de sécurité Firestore."
+    "auth/popup-closed-by-user":
+      "La fenêtre Google a été fermée avant la connexion.",
+    "auth/popup-blocked":
+      "Le navigateur a bloqué la fenêtre Google.",
+    "auth/unauthorized-domain":
+      "Le domaine GitHub Pages n'est pas autorisé dans Firebase.",
+    "auth/operation-not-allowed":
+      "La connexion Google n'est pas activée dans Firebase.",
+    "auth/network-request-failed":
+      "Vérifiez votre connexion Internet.",
+    "permission-denied":
+      "Accès refusé par les règles de sécurité Firestore."
   };
 
   return erreurs[code] ||
@@ -159,16 +294,20 @@ loginBtn?.addEventListener("click", async () => {
 
     if (email !== ADMIN_EMAIL) {
       await signOut(auth);
+
       afficherMessage(
         "Accès refusé. Utilisez le compte administrateur autorisé.",
         true
       );
+
       return;
     }
 
     afficherMessage("Connexion Google réussie.");
+
   } catch (error) {
     afficherMessage(expliquerErreur(error), true);
+
   } finally {
     loginBtn.disabled = false;
   }
@@ -195,6 +334,7 @@ async function chargerCoordonneesPaiement() {
 
       numeroAirtel.value =
         donnees.airtel || "0895356974";
+
     } else {
       beneficiaire.value = "ALBERT KATETE KABANGO";
       numeroOrange.value = "0985699830";
@@ -202,6 +342,7 @@ async function chargerCoordonneesPaiement() {
     }
 
     afficherMessagePaiement("Coordonnées chargées.");
+
   } catch (error) {
     afficherMessagePaiement(expliquerErreur(error), true);
   }
@@ -245,8 +386,10 @@ savePaymentBtn?.addEventListener("click", async () => {
     afficherMessagePaiement(
       "Coordonnées enregistrées avec succès."
     );
+
   } catch (error) {
     afficherMessagePaiement(expliquerErreur(error), true);
+
   } finally {
     savePaymentBtn.disabled = false;
   }
@@ -261,6 +404,7 @@ logoutBtn?.addEventListener("click", async () => {
     await signOut(auth);
     afficherConnexion();
     afficherMessage("Vous êtes déconnecté.");
+
   } catch (error) {
     afficherMessage(expliquerErreur(error), true);
   }
@@ -291,14 +435,17 @@ function analyserCommerce(commerce) {
 
   const expire =
     statut === "expire" ||
-    (statut === "actif" && finAbonnement > 0 &&
+    (statut === "actif" &&
+      finAbonnement > 0 &&
       finAbonnement <= maintenant) ||
-    (statut === "essai" && finEssai > 0 &&
+    (statut === "essai" &&
+      finEssai > 0 &&
       finEssai <= maintenant);
 
   const recent =
     derniereActivite > 0 &&
-    maintenant - derniereActivite <= 7 * 24 * 60 * 60 * 1000;
+    maintenant - derniereActivite <=
+      7 * 24 * 60 * 60 * 1000;
 
   return {
     essai,
@@ -392,6 +539,7 @@ async function annulerAbonnement(uid, bouton) {
     );
 
     await chargerCommercants();
+
   } catch (error) {
     alert(expliquerErreur(error));
     bouton.disabled = false;
@@ -414,7 +562,6 @@ function afficherCommercantsFiltres() {
   const resultats = merchantsCache.filter(item => {
     const commerce = item.commerce;
 
-    // Recherche par nom, téléphone ou véritable identifiant GCP.
     const texteRecherche = [
       commerce.nom || "",
       commerce.telephone || "",
@@ -512,7 +659,6 @@ async function chargerCommercants() {
         statutAffiche = "Expiré";
       }
 
-      // Afficher le véritable identifiant GCP enregistré.
       const identifiantAffiche =
         commerce.identifiant || "En attente de reconnexion";
 
@@ -559,6 +705,38 @@ async function chargerCommercants() {
         <div class="demandes">Chargement des demandes...</div>
       `;
 
+      const selection = document.createElement("label");
+      selection.style.display = "flex";
+      selection.style.alignItems = "center";
+      selection.style.gap = "10px";
+      selection.style.marginBottom = "12px";
+      selection.style.fontWeight = "bold";
+
+      const caseSelection = document.createElement("input");
+      caseSelection.type = "checkbox";
+      caseSelection.style.width = "22px";
+      caseSelection.style.margin = "0";
+      caseSelection.checked = selectedMerchantUids.has(uid);
+
+      caseSelection.addEventListener("change", () => {
+        if (caseSelection.checked) {
+          selectedMerchantUids.add(uid);
+        } else {
+          selectedMerchantUids.delete(uid);
+        }
+
+        actualiserSelection();
+      });
+
+      selection.append(
+        caseSelection,
+        document.createTextNode(
+          "Sélectionner ce compte pour le nettoyage"
+        )
+      );
+
+      carte.insertBefore(selection, carte.firstChild);
+
       const zoneActions =
         carte.querySelector(".actions-abonnement");
 
@@ -576,6 +754,7 @@ async function chargerCommercants() {
 
       } else if (etat.suspendu) {
         const texte = document.createElement("p");
+
         texte.textContent = "Abonnement annulé ou suspendu.";
         texte.style.color = "#c62828";
         texte.style.fontWeight = "bold";
@@ -584,6 +763,7 @@ async function chargerCommercants() {
 
       } else if (etat.expire) {
         const texte = document.createElement("p");
+
         texte.textContent = "Abonnement expiré.";
         texte.style.color = "#c62828";
 
@@ -616,6 +796,7 @@ async function chargerCommercants() {
         if (!demandes.length) {
           zoneDemandes.textContent =
             "Aucune demande d'abonnement.";
+
         } else {
           zoneDemandes.innerHTML = "";
 
@@ -701,6 +882,7 @@ async function chargerCommercants() {
 
       } catch (error) {
         console.error(error);
+
         zoneDemandes.textContent =
           "Erreur de lecture des demandes : " + error.message;
       }
@@ -714,6 +896,7 @@ async function chargerCommercants() {
 
     afficherStatistiques();
     afficherCommercantsFiltres();
+    actualiserSelection();
 
   } catch (error) {
     console.error(error);
@@ -734,9 +917,9 @@ async function traiterDemande(
 ) {
   const action = accepter ? "valider" : "refuser";
 
-  if (!confirm("Voulez-vous vraiment " + action + " cette demande ?")) {
-    return;
-  }
+  if (!confirm(
+    "Voulez-vous vraiment " + action + " cette demande ?"
+  )) return;
 
   bouton.disabled = true;
 
@@ -810,6 +993,7 @@ refreshBtn?.addEventListener("click", async () => {
   try {
     await chargerCoordonneesPaiement();
     await chargerCommercants();
+
   } finally {
     refreshBtn.disabled = false;
     refreshBtn.textContent = "Actualiser les données";
@@ -839,6 +1023,7 @@ onAuthStateChanged(auth, async user => {
   }
 
   afficherTableau();
+  installerNettoyageUI();
 
   afficherMessage(
     "Administrateur connecté avec Google."
