@@ -1,7 +1,6 @@
-
 /* =========================================================
    GESTION CRÉDIT PRO
-   Version avec expiration automatique et renouvellement
+   Version avec expiration automatique et suivi d'activité
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -22,6 +21,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   collection,
   addDoc,
   getDocs,
@@ -177,7 +177,7 @@ function afficherCoordonneesPaiement() {
     : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
 }
 
-/* 4. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
+/* 4. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
 
 const DOMAINE_CONNEXION = "login.gestioncreditpro.app";
 let modeAuth = "create";
@@ -242,9 +242,7 @@ function messageErreurAuth(error) {
 
   return "Connexion impossible. Vérifiez Internet puis réessayez. (" +
     code + ")";
-}
-
-async function creerCompteCommercant(event) {
+}async function creerCompteCommercant(event) {
   event.preventDefault();
 
   const pin = $("auth-pin").value.trim();
@@ -505,9 +503,7 @@ function bloquerAccesAbonnement() {
   }
 
   ouvrirPage("abonnement");
-}
-
-function verifierExpirationEnCours() {
+}function verifierExpirationEnCours() {
   if (!commerce || abonnementBloque) return;
 
   if (abonnementDoitEtreBloque()) {
@@ -564,6 +560,21 @@ async function ouvrirCommerce() {
     }
 
     commerce = resultat.data();
+
+    // Enregistrer la dernière activité pour les statistiques administratives.
+    try {
+      await updateDoc(reference, {
+        derniereActivite: serverTimestamp()
+      });
+
+      commerce.derniereActivite = new Date();
+
+    } catch (erreurActivite) {
+      console.warn(
+        "Dernière activité non enregistrée :",
+        erreurActivite
+      );
+    }
 
     $("top-nom").textContent = commerce.nom || "Mon commerce";
 
@@ -625,7 +636,8 @@ async function creerCommerce(event) {
       dateCreation: serverTimestamp(),
       statut: "essai",
       debutEssai,
-      finEssai
+      finEssai,
+      derniereActivite: serverTimestamp()
     };
 
     await setDoc(doc(db, "commercants", uid), commerce);
@@ -824,9 +836,7 @@ async function chargerDonnees() {
     console.error(error);
     alert("Erreur de chargement des données : " + error.message);
   }
-}
-
-/* 10. GESTION DES CLIENTS */
+}/* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
   const recherche = ($("recherche-client")?.value || "").toLowerCase();
@@ -1042,9 +1052,7 @@ function actualiserDettesRemboursement() {
         ${escapeHTML(d.produit)} — reste ${montant(d.solde)} ${escapeHTML(d.monnaie)}
       </option>
     `).join("");
-}
-
-function afficherRemboursements() {
+}function afficherRemboursements() {
   $("liste-remboursements").innerHTML = remboursements.length
     ? remboursements.map(r => {
       const client = clients.find(c => c.id === r.clientId);
