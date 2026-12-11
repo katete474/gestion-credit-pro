@@ -443,17 +443,19 @@ function afficherCommercantsFiltres() {
     return correspondRecherche && correspondFiltre;
   });
 
+  merchantList.innerHTML = "";
+
   if (!resultats.length) {
-    merchantList.innerHTML =
-      "<p>Aucun commerçant ne correspond à votre recherche.</p>";
+    merchantList.textContent =
+      "Aucun commerçant ne correspond à votre recherche.";
     return;
   }
 
-  merchantList.innerHTML = "";
-
+  // IMPORTANT : on réutilise les cartes originales.
+  // Cela conserve les événements des boutons de validation,
+  // de refus et d'annulation des abonnements.
   resultats.forEach(item => {
-    const carte = item.element.cloneNode(true);
-    merchantList.appendChild(carte);
+    merchantList.appendChild(item.element);
   });
 }
 
