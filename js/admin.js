@@ -413,12 +413,12 @@ function afficherCommercantsFiltres() {
 
   const resultats = merchantsCache.filter(item => {
     const commerce = item.commerce;
-    const uid = item.uid;
 
+    // Recherche par nom, téléphone ou véritable identifiant GCP.
     const texteRecherche = [
       commerce.nom || "",
       commerce.telephone || "",
-      uid
+      commerce.identifiant || ""
     ].join(" ").toLowerCase();
 
     const correspondRecherche =
@@ -451,9 +451,6 @@ function afficherCommercantsFiltres() {
     return;
   }
 
-  // IMPORTANT : on réutilise les cartes originales.
-  // Cela conserve les événements des boutons de validation,
-  // de refus et d'annulation des abonnements.
   resultats.forEach(item => {
     merchantList.appendChild(item.element);
   });
@@ -515,6 +512,10 @@ async function chargerCommercants() {
         statutAffiche = "Expiré";
       }
 
+      // Afficher le véritable identifiant GCP enregistré.
+      const identifiantAffiche =
+        commerce.identifiant || "En attente de reconnexion";
+
       carte.innerHTML = `
         <h3 class="merchant-title">
           ${securiser(commerce.nom || "Commerce sans nom")}
@@ -528,8 +529,8 @@ async function chargerCommercants() {
           <strong>${securiser(statutAffiche)}</strong>
         </p>
 
-        <p>Identifiant :
-          ${securiser(uid)}
+        <p>Identifiant commerçant :
+          <strong>${securiser(identifiantAffiche)}</strong>
         </p>
 
         <p>Création :
