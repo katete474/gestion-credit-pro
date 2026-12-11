@@ -1,0 +1,22 @@
+
+{
+  "id": "./",
+  "name": "GESTION CRÉDIT PRO",
+  "short_name": "Crédit Pro",
+  "description": "Application de gestion des clients, crédits, dettes et remboursements.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#123c69",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
