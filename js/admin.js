@@ -65,34 +65,42 @@ const merchantFilter = $("merchantFilter");
 
 let deleteSelectedBtn = null;
 let selectionMessage = null;
+
 const selectedMerchantUids = new Set();
 
+let merchantsCache = [];
+let demandesCache = {};
+
+/* =========================================
+   1. NETTOYAGE DES COMPTES
+========================================= */
+
+// CORRECTION : le panneau existe déjà dans admin.html.
+// On récupère ses éléments au lieu de quitter la fonction.
+
 function installerNettoyageUI() {
-  if (!merchantList || $("cleanupPanel")) return;
+  if (!merchantList) return;
 
-  const panel = document.createElement("section");
-  panel.id = "cleanupPanel";
-  panel.className = "payment-box";
-  panel.innerHTML = `
-    <h2>Nettoyage manuel des anciens comptes</h2>
-    <p class="muted">
-      Sélectionnez les comptes à nettoyer. Cela supprime les données
-      Firestore du commerce, mais PAS son compte Firebase Authentication.
-    </p>
-    <p id="selectionMessage">Aucun compte sélectionné.</p>
-    <button id="deleteSelectedBtn" class="reject" disabled>
-      Nettoyer les données sélectionnées
-    </button>
-  `;
+  const panel = $("cleanupPanel");
 
-  merchantList.parentNode.insertBefore(panel, merchantList);
+  if (!panel) {
+    console.error("Panneau de nettoyage introuvable.");
+    return;
+  }
+
   deleteSelectedBtn = $("deleteSelectedBtn");
   selectionMessage = $("selectionMessage");
 
-  deleteSelectedBtn.addEventListener(
-    "click",
-    nettoyerComptesSelectionnes
-  );
+  if (!deleteSelectedBtn || !selectionMessage) {
+    console.error("Bouton ou message de nettoyage introuvable.");
+    return;
+  }
+
+  deleteSelectedBtn.onclick = nettoyerComptesSelectionnes;
+
+  actualiserSelection();
+
+  console.log("Nettoyage manuel activé.");
 }
 
 function actualiserSelection() {
@@ -131,24 +139,35 @@ async function supprimerSousCollection(uid, nom) {
 async function nettoyerComptesSelectionnes() {
   const uids = Array.from(selectedMerchantUids);
 
-  if (!uids.length) return;
-
-  if (!confirm(
-    "ATTENTION : supprimer les données Firestore de " + uids.length +
-    " commerce(s) : clients, dettes, remboursements et demandes d'abonnement.\n\n" +
-    "Action irréversible. Le compte Firebase Authentication ne sera PAS supprimé. Continuer ?"
-  )) return;
-
-  if (
-    prompt('Tapez exactement SUPPRIMER pour confirmer :') !==
-    "SUPPRIMER"
-  ) {
-    alert("Opération annulée.");
+  if (!uids.length) {
+    alert("Veuillez sélectionner au moins un commerçant.");
     return;
   }
 
-  deleteSelectedBtn.disabled = true;
-  deleteSelectedBtn.textContent = "Nettoyage en cours...";
+  const confirmation = confirm(
+    "ATTENTION ! Vous allez supprimer les données Firestore de " +
+    uids.length +
+    " commerce(s).\n\n" +
+    "Cela concerne les clients, dettes, remboursements, demandes " +
+    "d'abonnement et le document principal du commerce.\n\n" +
+    "Cette opération est irréversible. Continuer ?"
+  );
+
+  if (!confirmation) return;
+
+  const code = prompt(
+    "Pour confirmer définitivement, tapez exactement SUPPRIMER :"
+  );
+
+  if (code !== "SUPPRIMER") {
+    alert("Opération annulée. Le code de confirmation est incorrect.");
+    return;
+  }
+
+  if (deleteSelectedBtn) {
+    deleteSelectedBtn.disabled = true;
+    deleteSelectedBtn.textContent = "Nettoyage en cours...";
+  }
 
   let ok = 0;
   const erreurs = [];
@@ -171,8 +190,9 @@ async function nettoyerComptesSelectionnes() {
 
     } catch (e) {
       console.error("Erreur nettoyage", uid, e);
+
       erreurs.push(
-        uid + " : " + (e.message || e.code || "Erreur")
+        uid + " : " + (e.message || e.code || "Erreur inconnue")
       );
     }
   }
@@ -180,18 +200,25 @@ async function nettoyerComptesSelectionnes() {
   await chargerCommercants();
   actualiserSelection();
 
-  alert(erreurs.length
-    ? ok + " compte(s) nettoyé(s). Échecs :\n" +
-      erreurs.join("\n") +
-      "\nDes documents peuvent déjà avoir été supprimés."
-    : ok + " compte(s) nettoyé(s). Les comptes Firebase Authentication existent toujours."
-  );
+  if (erreurs.length) {
+    alert(
+      ok + " commerce(s) nettoyé(s).\n\n" +
+      "Échecs :\n" + erreurs.join("\n") +
+      "\n\nCertains documents peuvent déjà avoir été supprimés."
+    );
+  } else {
+    alert(
+      ok + " commerce(s) nettoyé(s) avec succès.\n\n" +
+      "Attention : leurs comptes Firebase Authentication existent toujours."
+    );
+  }
 }
 
-const paymentRef = doc(db, "parametres", "paiements");
+/* =========================================
+   2. MESSAGES ET AFFICHAGE
+========================================= */
 
-let merchantsCache = [];
-let demandesCache = {};
+const paymentRef = doc(db, "parametres", "paiements");
 
 if (emailInput) emailInput.style.display = "none";
 if (passwordInput) passwordInput.style.display = "none";
@@ -234,10 +261,7 @@ function securiser(texte) {
 function dateValeur(date) {
   if (!date) return 0;
 
-  const d = date.toDate
-    ? date.toDate()
-    : new Date(date);
-
+  const d = date.toDate ? date.toDate() : new Date(date);
   const valeur = d.getTime();
 
   return Number.isFinite(valeur) ? valeur : 0;
@@ -246,9 +270,7 @@ function dateValeur(date) {
 function dateTexte(date) {
   if (!date) return "Date non disponible";
 
-  const d = date.toDate
-    ? date.toDate()
-    : new Date(date);
+  const d = date.toDate ? date.toDate() : new Date(date);
 
   return isNaN(d.getTime())
     ? "Date inconnue"
@@ -281,7 +303,7 @@ function expliquerErreur(error) {
 }
 
 /* =========================================
-   1. CONNEXION ADMINISTRATEUR
+   3. CONNEXION ADMINISTRATEUR
 ========================================= */
 
 loginBtn?.addEventListener("click", async () => {
@@ -314,7 +336,7 @@ loginBtn?.addEventListener("click", async () => {
 });
 
 /* =========================================
-   2. COORDONNÉES DE PAIEMENT
+   4. COORDONNÉES DE PAIEMENT
 ========================================= */
 
 async function chargerCoordonneesPaiement() {
@@ -396,7 +418,7 @@ savePaymentBtn?.addEventListener("click", async () => {
 });
 
 /* =========================================
-   3. DÉCONNEXION
+   5. DÉCONNEXION
 ========================================= */
 
 logoutBtn?.addEventListener("click", async () => {
@@ -411,7 +433,7 @@ logoutBtn?.addEventListener("click", async () => {
 });
 
 /* =========================================
-   4. CALCUL DES STATISTIQUES
+   6. CALCUL DES STATISTIQUES
 ========================================= */
 
 function analyserCommerce(commerce) {
@@ -424,12 +446,10 @@ function analyserCommerce(commerce) {
   const statut = String(commerce.statut || "").toLowerCase();
 
   const essai =
-    statut === "essai" &&
-    finEssai > maintenant;
+    statut === "essai" && finEssai > maintenant;
 
   const abonnementActif =
-    statut === "actif" &&
-    finAbonnement > maintenant;
+    statut === "actif" && finAbonnement > maintenant;
 
   const suspendu = statut === "suspendu";
 
@@ -444,8 +464,7 @@ function analyserCommerce(commerce) {
 
   const recent =
     derniereActivite > 0 &&
-    maintenant - derniereActivite <=
-      7 * 24 * 60 * 60 * 1000;
+    maintenant - derniereActivite <= 7 * 24 * 60 * 60 * 1000;
 
   return {
     essai,
@@ -483,27 +502,22 @@ function afficherStatistiques() {
       <span>Total inscrits</span>
       <strong>${statistiques.total}</strong>
     </div>
-
     <div class="stat-card">
       <span>Abonnements actifs</span>
       <strong>${statistiques.active}</strong>
     </div>
-
     <div class="stat-card">
       <span>Essais gratuits</span>
       <strong>${statistiques.trial}</strong>
     </div>
-
     <div class="stat-card">
       <span>Abonnements expirés</span>
       <strong>${statistiques.expired}</strong>
     </div>
-
     <div class="stat-card">
       <span>Comptes suspendus</span>
       <strong>${statistiques.suspended}</strong>
     </div>
-
     <div class="stat-card">
       <span>Actifs ces 7 derniers jours</span>
       <strong>${statistiques.recent}</strong>
@@ -512,13 +526,13 @@ function afficherStatistiques() {
 }
 
 /* =========================================
-   5. ANNULER UN ABONNEMENT
+   7. ANNULER UN ABONNEMENT
 ========================================= */
 
 async function annulerAbonnement(uid, bouton) {
   const confirmation = confirm(
     "ATTENTION ! Voulez-vous vraiment annuler l'abonnement de ce commerçant ?\n\n" +
-    "Son accès à l'application sera bloqué. Ses données et son historique seront conservés."
+    "Son accès sera bloqué. Ses données et son historique seront conservés."
   );
 
   if (!confirmation) return;
@@ -535,7 +549,7 @@ async function annulerAbonnement(uid, bouton) {
     });
 
     alert(
-      "Abonnement annulé. L'accès du commerçant sera bloqué par l'application."
+      "Abonnement annulé. L'accès sera bloqué par l'application."
     );
 
     await chargerCommercants();
@@ -548,7 +562,7 @@ async function annulerAbonnement(uid, bouton) {
 }
 
 /* =========================================
-   6. RECHERCHE ET FILTRES
+   8. RECHERCHE ET FILTRES
 ========================================= */
 
 function afficherCommercantsFiltres() {
@@ -614,7 +628,7 @@ merchantFilter?.addEventListener(
 );
 
 /* =========================================
-   7. CHARGER TOUS LES COMMERCANTS
+   9. CHARGER TOUS LES COMMERCANTS
 ========================================= */
 
 async function chargerCommercants() {
@@ -666,41 +680,31 @@ async function chargerCommercants() {
         <h3 class="merchant-title">
           ${securiser(commerce.nom || "Commerce sans nom")}
         </h3>
-
         <p>Téléphone :
           ${securiser(commerce.telephone || "Non renseigné")}
         </p>
-
         <p>Statut :
           <strong>${securiser(statutAffiche)}</strong>
         </p>
-
         <p>Identifiant commerçant :
           <strong>${securiser(identifiantAffiche)}</strong>
         </p>
-
         <p>Création :
           ${securiser(dateTexte(commerce.dateCreation))}
         </p>
-
         <p>Fin de l'essai :
           ${securiser(dateTexte(commerce.finEssai))}
         </p>
-
         <p>Début abonnement :
           ${securiser(dateTexte(commerce.debutAbonnement))}
         </p>
-
         <p>Fin abonnement :
           ${securiser(dateTexte(commerce.finAbonnement))}
         </p>
-
         <p>Dernière activité :
           ${securiser(dateTexte(commerce.derniereActivite))}
         </p>
-
         <div class="actions-abonnement"></div>
-
         <h4>Demandes d'abonnement</h4>
         <div class="demandes">Chargement des demandes...</div>
       `;
@@ -812,31 +816,24 @@ async function chargerCommercants() {
               <p><strong>Durée :</strong>
                 ${securiser(demande.duree)} jours
               </p>
-
               <p><strong>Montant :</strong>
                 ${securiser(demande.montant)} FC
               </p>
-
               <p><strong>Opérateur :</strong>
                 ${securiser(demande.operateur)}
               </p>
-
               <p><strong>Référence :</strong>
                 ${securiser(demande.reference)}
               </p>
-
               <p><strong>Preuve :</strong>
                 ${securiser(demande.preuve || "Non fournie")}
               </p>
-
               <p><strong>Statut :</strong>
                 ${securiser(statut)}
               </p>
-
               <p><strong>Date :</strong>
                 ${securiser(dateTexte(demande.dateCreation))}
               </p>
-
               <div class="actions"></div>
             `;
 
@@ -905,7 +902,7 @@ async function chargerCommercants() {
 }
 
 /* =========================================
-   8. VALIDER OU REFUSER UN ABONNEMENT
+   10. VALIDER OU REFUSER UN ABONNEMENT
 ========================================= */
 
 async function traiterDemande(
@@ -944,8 +941,7 @@ async function traiterDemande(
       const debut = new Date();
 
       const fin = new Date(
-        debut.getTime() +
-        duree * 24 * 60 * 60 * 1000
+        debut.getTime() + duree * 24 * 60 * 60 * 1000
       );
 
       await updateDoc(doc(db, "commercants", uid), {
@@ -983,7 +979,7 @@ async function traiterDemande(
 }
 
 /* =========================================
-   9. ACTUALISER LES DONNÉES
+   11. ACTUALISER LES DONNÉES
 ========================================= */
 
 refreshBtn?.addEventListener("click", async () => {
@@ -1001,7 +997,7 @@ refreshBtn?.addEventListener("click", async () => {
 });
 
 /* =========================================
-   10. SURVEILLER LA CONNEXION
+   12. SURVEILLER LA CONNEXION
 ========================================= */
 
 onAuthStateChanged(auth, async user => {
@@ -1023,6 +1019,8 @@ onAuthStateChanged(auth, async user => {
   }
 
   afficherTableau();
+
+  // Active le bouton déjà présent dans admin.html.
   installerNettoyageUI();
 
   afficherMessage(
