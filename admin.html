@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,115 +6,68 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123c69">
   <title>Administration - GESTION CRÉDIT PRO</title>
-
   <style>
     * { box-sizing: border-box; }
-
     body {
-      margin: 0;
-      padding: 15px;
+      margin: 0; padding: 15px;
       font-family: Arial, sans-serif;
-      background: #f1f4f8;
-      color: #172b45;
+      background: #f1f4f8; color: #172b45;
     }
-
     .container {
-      max-width: 950px;
-      margin: 20px auto;
-      background: white;
-      padding: 20px;
-      border-radius: 12px;
-      box-shadow: 0 3px 15px #0001;
+      max-width: 950px; margin: 20px auto;
+      background: white; padding: 20px;
+      border-radius: 12px; box-shadow: 0 3px 15px #0001;
     }
-
     h1 { color: #123c69; font-size: 23px; }
-
     input, select, button {
-      width: 100%;
-      padding: 13px;
-      margin: 8px 0;
-      border-radius: 7px;
-      border: 1px solid #ccd3dc;
+      width: 100%; padding: 13px; margin: 8px 0;
+      border-radius: 7px; border: 1px solid #ccd3dc;
       font-size: 15px;
     }
-
-    button {
-      background: #123c69;
-      color: white;
-      border: 0;
-      cursor: pointer;
-    }
-
+    button { background: #123c69; color: white; border: 0; cursor: pointer; }
     button:disabled { opacity: .6; }
     .secondary { background: #667085; }
     .approve { background: #16834a; }
     .reject { background: #b42318; }
-
     .item {
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      padding: 14px;
-      margin: 12px 0;
-      overflow-wrap: anywhere;
+      border: 1px solid #ddd; border-radius: 8px;
+      padding: 14px; margin: 12px 0; overflow-wrap: anywhere;
     }
-
     .hidden { display: none; }
     .message { color: #b42318; }
     .muted { color: #667085; font-size: 14px; }
-
     .payment-box {
-      border: 1px solid #ccd3dc;
-      background: #f8fafc;
-      border-radius: 10px;
-      padding: 15px;
-      margin: 18px 0;
+      border: 1px solid #ccd3dc; background: #f8fafc;
+      border-radius: 10px; padding: 15px; margin: 18px 0;
     }
-
     .payment-box h3 { color: #123c69; }
-
     .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      margin: 18px 0;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px; margin: 18px 0;
     }
-
     .stat-card {
-      background: #f8fafc;
-      border: 1px solid #dce3ec;
-      border-radius: 10px;
-      padding: 14px 10px;
-      min-width: 0;
+      background: #f8fafc; border: 1px solid #dce3ec;
+      border-radius: 10px; padding: 14px 10px; min-width: 0;
     }
-
     .stat-card span {
-      display: block;
-      color: #667085;
-      font-size: 13px;
-      margin-bottom: 8px;
+      display: block; color: #667085;
+      font-size: 13px; margin-bottom: 8px;
     }
-
     .stat-card strong {
-      display: block;
-      color: #123c69;
-      font-size: 25px;
-      overflow-wrap: anywhere;
+      display: block; color: #123c69;
+      font-size: 25px; overflow-wrap: anywhere;
     }
-
     .filters {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 15px 0;
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px; margin: 15px 0;
     }
-
     .filters input, .filters select { margin: 0; }
-
-    .merchant-title {
-      color: #123c69;
-      margin-bottom: 5px;
+    .merchant-title { color: #123c69; margin-bottom: 5px; }
+    .cleanup-panel {
+      border: 2px solid #b42318; background: #fff8f7;
+      border-radius: 10px; padding: 15px; margin: 18px 0;
     }
-
+    .cleanup-panel h2 { color: #b42318; }
     @media (max-width: 600px) {
       .container { padding: 14px; }
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -121,141 +75,79 @@
     }
   </style>
 </head>
-
 <body>
-
 <div class="container">
-
   <h1>GESTION CRÉDIT PRO</h1>
   <h2>Espace administrateur</h2>
 
   <section id="login">
     <p>Connexion sécurisée de l'administrateur</p>
-
-    <input id="email" type="email"
-      placeholder="Adresse e-mail administrateur"
-      autocomplete="username">
-
-    <input id="password" type="password"
-      placeholder="Mot de passe"
-      autocomplete="current-password">
-
+    <input id="email" type="email" placeholder="Adresse e-mail administrateur">
+    <input id="password" type="password" placeholder="Mot de passe">
     <button id="loginBtn">Se connecter</button>
-
     <p id="loginMessage" class="message"></p>
   </section>
 
   <section id="dashboard" class="hidden">
-
     <p>Administrateur connecté</p>
-
     <button id="refreshBtn">Actualiser les données</button>
     <button id="logoutBtn" class="secondary">Déconnexion</button>
 
     <div class="payment-box">
-
       <h2>Coordonnées de paiement</h2>
-
-      <p class="muted">
-        Modifiez ici les numéros auxquels les commerçants doivent envoyer
-        leur paiement d'abonnement.
-      </p>
-
+      <p class="muted">Coordonnées utilisées pour les abonnements.</p>
       <label for="beneficiaire">Nom du bénéficiaire</label>
-
-      <input id="beneficiaire" type="text"
-        value="ALBERT KATETE KABANGO">
-
+      <input id="beneficiaire" type="text" value="ALBERT KATETE KABANGO">
       <label for="numeroOrange">Numéro Orange Money</label>
-
-      <input id="numeroOrange" type="tel"
-        value="0985699830">
-
+      <input id="numeroOrange" type="tel" value="0985699830">
       <label for="numeroAirtel">Numéro Airtel Money</label>
-
-      <input id="numeroAirtel" type="tel"
-        value="0895356974">
-
-      <button id="savePaymentBtn">
-        Enregistrer les coordonnées
-      </button>
-
+      <input id="numeroAirtel" type="tel" value="0895356974">
+      <button id="savePaymentBtn">Enregistrer les coordonnées</button>
       <p id="paymentMessage" class="message"></p>
-
     </div>
 
     <h2>Statistiques des commerçants</h2>
-
-    <div id="merchantStats" class="stats-grid">
-
-      <div class="stat-card">
-        <span>Total inscrits</span>
-        <strong>...</strong>
-      </div>
-
-      <div class="stat-card">
-        <span>Abonnements actifs</span>
-        <strong>...</strong>
-      </div>
-
-      <div class="stat-card">
-        <span>Essais gratuits</span>
-        <strong>...</strong>
-      </div>
-
-      <div class="stat-card">
-        <span>Abonnements expirés</span>
-        <strong>...</strong>
-      </div>
-
-      <div class="stat-card">
-        <span>Comptes suspendus</span>
-        <strong>...</strong>
-      </div>
-
-      <div class="stat-card">
-        <span>Actifs ces 7 derniers jours</span>
-        <strong>...</strong>
-      </div>
-
-    </div>
+    <div id="merchantStats" class="stats-grid">Chargement...</div>
 
     <h2>Liste de tous les commerçants</h2>
 
-    <div class="filters">
+    <!-- NETTOYAGE VISIBLE DIRECTEMENT -->
+    <section id="cleanupPanel" class="cleanup-panel">
+      <h2>Nettoyage manuel des anciens comptes</h2>
+      <p class="muted">
+        Cochez les commerces mal créés ou anciens que vous souhaitez nettoyer.
+        Vérifiez soigneusement avant de confirmer.
+      </p>
+      <p id="selectionMessage">Aucun compte sélectionné.</p>
+      <button id="deleteSelectedBtn" class="reject" disabled>
+        Nettoyer les données sélectionnées
+      </button>
+      <p class="muted">
+        Cette opération supprime les données Firestore du commerce,
+        mais ne supprime pas son compte Firebase Authentication.
+      </p>
+    </section>
 
+    <div class="filters">
       <input id="merchantSearch" type="search"
         placeholder="Rechercher nom, téléphone ou identifiant">
-
       <select id="merchantFilter">
-
         <option value="all">Tous les commerçants</option>
         <option value="active">Abonnements actifs</option>
         <option value="trial">En période d'essai</option>
         <option value="expired">Abonnements expirés</option>
         <option value="suspended">Comptes suspendus</option>
         <option value="recent">Actifs ces 7 derniers jours</option>
-
       </select>
-
     </div>
 
-    <div id="merchantList">
-      Chargement...
-    </div>
-
+    <div id="merchantList">Chargement...</div>
   </section>
 
-  <p class="muted">
-    Accès réservé à l'administrateur autorisé.
-  </p>
-
+  <p class="muted">Accès réservé à l'administrateur autorisé.</p>
   <a href="index.html">Retour à l'application</a>
-
 </div>
 
-<!-- Chargement forcé de la nouvelle version -->
-<script type="module" src="js/admin.js?v=2"></script>
-
+<script type="module" src="js/admin.js?v=3"></script>
 </body>
 </html>
