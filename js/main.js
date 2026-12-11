@@ -1,6 +1,7 @@
+
 /* =========================================================
    GESTION CRÉDIT PRO
-   Version avec expiration automatique et suivi d'activité
+   Version : restauration de session et identifiant commerçant
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -13,7 +14,8 @@ import {
   linkWithCredential,
   setPersistence,
   browserLocalPersistence,
-  signOut
+  signOut,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 import {
@@ -26,7 +28,8 @@ import {
   addDoc,
   getDocs,
   runTransaction,
-  serverTimestamp
+  serverTimestamp,
+  deleteDoc
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 /* 1. CONFIGURATION FIREBASE */
@@ -47,6 +50,7 @@ const db = getFirestore(app);
 
 let uid = null;
 let commerce = null;
+let identifiantCompte = "";
 
 let clients = [];
 let dettes = [];
@@ -54,6 +58,7 @@ let remboursements = [];
 let demandes = [];
 
 let abonnementBloque = false;
+let demarrageTermine = false;
 
 let coordonneesPaiement = {
   beneficiaire: "ALBERT KATETE KABANGO",
@@ -177,10 +182,10 @@ function afficherCoordonneesPaiement() {
     : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
 }
 
-/* 4. COMPTES COMMERÇANTS : IDENTIFIANT + PIN */
+/* 4. IDENTIFIANT ET CONNEXION COMMERÇANT */
 
 const DOMAINE_CONNEXION = "login.gestioncreditpro.app";
-let modeAuth = "create";
+let modeAuth = "login";
 
 function emailTechnique(identifiant) {
   return identifiant.toLowerCase().replace("-", "") +
@@ -192,7 +197,34 @@ function nouvelIdentifiant() {
   return "GCP-" + nombre;
 }
 
-function afficherAuth(mode = "create", texte = "", erreur = false) {
+function afficherLienRecuperation() {
+  const formulaire = $("form-auth");
+  if (!formulaire) return;
+
+  let lien = $("lien-recuperation");
+
+  if (!lien) {
+    lien = document.createElement("p");
+    lien.id = "lien-recuperation";
+    lien.style.textAlign = "center";
+    lien.style.marginTop = "15px";
+    formulaire.insertAdjacentElement("afterend", lien);
+  }
+
+  const texte = encodeURIComponent(
+    "Bonjour, je suis commerçant sur GESTION CRÉDIT PRO. " +
+    "J'ai oublié mon identifiant ou mon code PIN. " +
+    "Pouvez-vous m'aider à retrouver mon compte après vérification ?"
+  );
+
+  lien.innerHTML =
+    '<a href="https://wa.me/243816419442?text=' + texte +
+    '" target="_blank" rel="noopener noreferrer">' +
+    "Identifiant ou PIN oublié ? Contacter l'assistance WhatsApp" +
+    "</a>";
+}
+
+function afficherAuth(mode = "login", texte = "", erreur = false) {
   modeAuth = mode;
 
   $("auth-title").textContent = mode === "create"
@@ -200,15 +232,20 @@ function afficherAuth(mode = "create", texte = "", erreur = false) {
     : "Se connecter";
 
   $("auth-confirm-zone").hidden = mode !== "create";
+
   $("auth-pin").value = "";
   $("auth-pin-confirm").value = "";
-  $("auth-identifiant").value = "";
+
+  if (mode === "create") {
+    $("auth-identifiant").value = "";
+  }
 
   $("btn-auth-submit").textContent = mode === "create"
     ? "Créer mon compte"
     : "Me connecter";
 
   message("auth-message", texte, erreur);
+  afficherLienRecuperation();
   afficherVue("view-auth");
 }
 
@@ -240,9 +277,15 @@ function messageErreurAuth(error) {
     return "Trop de tentatives. Patientez un moment.";
   }
 
+  if (code === "auth/network-request-failed") {
+    return "Connexion Internet faible. Réessayez lorsque le réseau sera stable.";
+  }
+
   return "Connexion impossible. Vérifiez Internet puis réessayez. (" +
     code + ")";
-}async function creerCompteCommercant(event) {
+}
+
+async function creerCompteCommercant(event) {
   event.preventDefault();
 
   const pin = $("auth-pin").value.trim();
@@ -317,6 +360,7 @@ function messageErreurAuth(error) {
     }
 
     uid = resultat.user.uid;
+    identifiantCompte = identifiant;
 
     alert(
       "Votre compte est créé.\n\nVotre identifiant est : " +
@@ -324,7 +368,7 @@ function messageErreurAuth(error) {
       "\n\nGardez cet identifiant précieusement."
     );
 
-    await ouvrirCommerce();
+    await ouvrirCommerce(identifiant);
 
   } catch (error) {
     message("auth-message", messageErreurAuth(error), true);
@@ -369,7 +413,9 @@ async function connecterCompteCommercant(event) {
     );
 
     uid = resultat.user.uid;
-    await ouvrirCommerce();
+    identifiantCompte = identifiant;
+
+    await ouvrirCommerce(identifiant);
 
   } catch (error) {
     message("auth-message", messageErreurAuth(error), true);
@@ -395,15 +441,12 @@ async function deconnecterCommerce() {
 
     uid = null;
     commerce = null;
+    identifiantCompte = "";
     clients = [];
     dettes = [];
     remboursements = [];
     demandes = [];
     abonnementBloque = false;
-
-    document.querySelectorAll("nav button[data-view]").forEach(button => {
-      button.hidden = false;
-    });
 
     $("form-auth").reset();
     afficherAuth("login", "Vous êtes déconnecté.");
@@ -450,7 +493,6 @@ function abonnementDoitEtreBloque() {
     commerce.statut === "essai"
   ) {
     const fin = dateFinAbonnement();
-
     return !fin || Date.now() >= fin.getTime();
   }
 
@@ -503,7 +545,9 @@ function bloquerAccesAbonnement() {
   }
 
   ouvrirPage("abonnement");
-}function verifierExpirationEnCours() {
+}
+
+function verifierExpirationEnCours() {
   if (!commerce || abonnementBloque) return;
 
   if (abonnementDoitEtreBloque()) {
@@ -546,10 +590,19 @@ function actualiserAbonnement() {
   }
 }
 
-/* 6. CRÉATION ET OUVERTURE DU COMMERCE */
+/* 6. OUVERTURE ET CRÉATION DU COMMERCE */
 
-async function ouvrirCommerce() {
+async function ouvrirCommerce(identifiant = identifiantCompte) {
   try {
+    const utilisateur = auth.currentUser;
+
+    if (!utilisateur || utilisateur.isAnonymous) {
+      afficherAuth("login", "Veuillez vous connecter pour accéder à votre commerce.", true);
+      return;
+    }
+
+    uid = utilisateur.uid;
+
     const reference = doc(db, "commercants", uid);
     const resultat = await getDoc(reference);
 
@@ -561,7 +614,16 @@ async function ouvrirCommerce() {
 
     commerce = resultat.data();
 
-    // Enregistrer la dernière activité pour les statistiques administratives.
+    // Enregistrer l'identifiant GCP dans la fiche du commerce.
+    if (identifiant && commerce.identifiant !== identifiant) {
+      await updateDoc(reference, {
+        identifiant: identifiant
+      });
+
+      commerce.identifiant = identifiant;
+    }
+
+    // Enregistrer la dernière activité.
     try {
       await updateDoc(reference, {
         derniereActivite: serverTimestamp()
@@ -610,6 +672,16 @@ async function ouvrirCommerce() {
 async function creerCommerce(event) {
   event.preventDefault();
 
+  const utilisateur = auth.currentUser;
+
+  if (!utilisateur || utilisateur.isAnonymous) {
+    alert("Votre session n'est pas valide. Veuillez vous reconnecter.");
+    afficherAuth("login");
+    return;
+  }
+
+  uid = utilisateur.uid;
+
   const nom = $("nom").value.trim();
   const telephone = $("telephone").value.trim();
 
@@ -631,6 +703,7 @@ async function creerCommerce(event) {
 
     commerce = {
       uid,
+      identifiant: identifiantCompte || "",
       nom,
       telephone,
       dateCreation: serverTimestamp(),
@@ -712,7 +785,6 @@ async function envoyerDemandeAbonnement(event) {
     });
 
     $("form-abonnement").reset();
-
     afficherCoordonneesPaiement();
 
     alert(
@@ -836,7 +908,9 @@ async function chargerDonnees() {
     console.error(error);
     alert("Erreur de chargement des données : " + error.message);
   }
-}/* 10. GESTION DES CLIENTS */
+}
+
+/* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
   const recherche = ($("recherche-client")?.value || "").toLowerCase();
@@ -910,12 +984,7 @@ async function supprimerClient(id) {
   if (!confirm("Voulez-vous vraiment supprimer ce client ?")) return;
 
   try {
-    const { deleteDoc } = await import(
-      "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js"
-    );
-
     await deleteDoc(documentCommerce("clients", id));
-
     await chargerDonnees();
 
   } catch (error) {
@@ -1052,7 +1121,9 @@ function actualiserDettesRemboursement() {
         ${escapeHTML(d.produit)} — reste ${montant(d.solde)} ${escapeHTML(d.monnaie)}
       </option>
     `).join("");
-}function afficherRemboursements() {
+}
+
+function afficherRemboursements() {
   $("liste-remboursements").innerHTML = remboursements.length
     ? remboursements.map(r => {
       const client = clients.find(c => c.id === r.clientId);
@@ -1284,7 +1355,7 @@ function connecterEvenements() {
   chargerNavigation();
 }
 
-/* 17. DÉMARRAGE */
+/* 17. DÉMARRAGE ET RESTAURATION DE SESSION */
 
 async function demarrerApplication() {
   try {
@@ -1292,23 +1363,41 @@ async function demarrerApplication() {
 
     connecterEvenements();
 
+    // Attendre que Firebase confirme l'état réel de la session.
+    onAuthStateChanged(auth, async utilisateur => {
+      if (!demarrageTermine) {
+        demarrageTermine = true;
+      }
+
+      if (utilisateur && !utilisateur.isAnonymous) {
+        uid = utilisateur.uid;
+
+        try {
+          await ouvrirCommerce(identifiantCompte);
+        } catch (error) {
+          console.error("Restauration de session impossible :", error);
+          afficherAuth("login", "Impossible de restaurer la session. Vérifiez Internet.", true);
+        }
+
+      } else if (utilisateur && utilisateur.isAnonymous) {
+        uid = utilisateur.uid;
+
+        afficherAuth(
+          "create",
+          "Un ancien espace anonyme est détecté sur cet appareil. Créez votre identifiant pour continuer."
+        );
+
+      } else {
+        uid = null;
+        commerce = null;
+        identifiantCompte = "";
+
+        afficherAuth("login", "Connectez-vous avec votre identifiant et votre PIN.");
+      }
+    });
+
     // Vérifier l'expiration toutes les 15 secondes.
     setInterval(verifierExpirationEnCours, 15000);
-
-    if (auth.currentUser && !auth.currentUser.isAnonymous) {
-      uid = auth.currentUser.uid;
-      await ouvrirCommerce();
-
-    } else {
-      afficherAuth("create");
-
-      if (auth.currentUser?.isAnonymous) {
-        message(
-          "auth-message",
-          "Un ancien espace anonyme est détecté sur cet appareil. Créez votre identifiant pour conserver ses données."
-        );
-      }
-    }
 
   } catch (error) {
     console.error(error);
