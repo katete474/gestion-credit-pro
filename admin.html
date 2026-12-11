@@ -10,27 +10,27 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
+      padding: 15px;
       font-family: Arial, sans-serif;
       background: #f1f4f8;
       color: #172b45;
     }
     .container {
-      max-width: 700px;
-      margin: 30px auto;
+      max-width: 950px;
+      margin: 20px auto;
       background: white;
-      padding: 22px;
+      padding: 20px;
       border-radius: 12px;
       box-shadow: 0 3px 15px #0001;
     }
     h1 { color: #123c69; font-size: 23px; }
-    input, button {
+    input, select, button {
       width: 100%;
       padding: 13px;
       margin: 8px 0;
       border-radius: 7px;
       border: 1px solid #ccd3dc;
-      font-size: 16px;
+      font-size: 15px;
     }
     button {
       background: #123c69;
@@ -38,6 +38,7 @@
       border: 0;
       cursor: pointer;
     }
+    button:disabled { opacity: .6; }
     .secondary { background: #667085; }
     .approve { background: #16834a; }
     .reject { background: #b42318; }
@@ -59,6 +60,48 @@
       margin: 18px 0;
     }
     .payment-box h3 { color: #123c69; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid #dce3ec;
+      border-radius: 10px;
+      padding: 14px 10px;
+      min-width: 0;
+    }
+    .stat-card span {
+      display: block;
+      color: #667085;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .stat-card strong {
+      display: block;
+      color: #123c69;
+      font-size: 25px;
+      overflow-wrap: anywhere;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .filters input, .filters select { margin: 0; }
+    .merchant-title {
+      color: #123c69;
+      margin-bottom: 5px;
+    }
+    @media (max-width: 600px) {
+      .container { padding: 14px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filters { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -81,7 +124,7 @@
 
   <section id="dashboard" class="hidden">
     <p>Administrateur connecté</p>
-    <button id="refreshBtn">Actualiser les demandes</button>
+    <button id="refreshBtn">Actualiser les données</button>
     <button id="logoutBtn" class="secondary">Déconnexion</button>
 
     <div class="payment-box">
@@ -107,7 +150,33 @@
       <p id="paymentMessage" class="message"></p>
     </div>
 
-    <h2>Commerçants et abonnements</h2>
+    <h2>Statistiques des commerçants</h2>
+
+    <div id="merchantStats" class="stats-grid">
+      <div class="stat-card"><span>Total inscrits</span><strong>...</strong></div>
+      <div class="stat-card"><span>Abonnements actifs</span><strong>...</strong></div>
+      <div class="stat-card"><span>Essais gratuits</span><strong>...</strong></div>
+      <div class="stat-card"><span>Abonnements expirés</span><strong>...</strong></div>
+      <div class="stat-card"><span>Comptes suspendus</span><strong>...</strong></div>
+      <div class="stat-card"><span>Actifs ces 7 derniers jours</span><strong>...</strong></div>
+    </div>
+
+    <h2>Liste de tous les commerçants</h2>
+
+    <div class="filters">
+      <input id="merchantSearch" type="search"
+        placeholder="Rechercher nom, téléphone ou identifiant">
+
+      <select id="merchantFilter">
+        <option value="all">Tous les commerçants</option>
+        <option value="active">Abonnements actifs</option>
+        <option value="trial">En période d'essai</option>
+        <option value="expired">Abonnements expirés</option>
+        <option value="suspended">Comptes suspendus</option>
+        <option value="recent">Actifs ces 7 derniers jours</option>
+      </select>
+    </div>
+
     <div id="merchantList">Chargement...</div>
   </section>
 
