@@ -365,10 +365,27 @@ async function creerCompteCommercant(event) {
     uid = resultat.user.uid;
     identifiantCompte = identifiant;
 
+    // Trois rappels successifs pour que le commerçant conserve ses accès.
     alert(
-      "Votre compte est créé.\n\nVotre identifiant est : " +
-      identifiant +
-      "\n\nGardez cet identifiant précieusement."
+      "PREMIER RAPPEL — ENREGISTRE TES ACCÈS\n\n" +
+      "Ton compte GESTION CRÉDIT PRO est créé.\n\n" +
+      "Ton identifiant : " + identifiant + "\n" +
+      "Ton mot de passe (PIN) : " + pin + "\n\n" +
+      "Écris immédiatement ces deux informations dans un cahier " +
+      "et conserve-le dans un endroit sûr. Ne partage ton PIN avec personne."
+    );
+
+    alert(
+      "DEUXIÈME RAPPEL\n\n" +
+      "As-tu bien enregistré ton identifiant et ton mot de passe " +
+      "dans ton cahier ? Vérifie avant de continuer."
+    );
+
+    alert(
+      "TROISIÈME RAPPEL — À NE PAS OUBLIER\n\n" +
+      "Ton identifiant et ton PIN sont indispensables pour te connecter " +
+      "à GESTION CRÉDIT PRO chaque fois que tu voudras utiliser l'application.\n\n" +
+      "Garde-les soigneusement. En cas d'oubli, contacte le service client."
     );
 
     await ouvrirCommerce(identifiant);
