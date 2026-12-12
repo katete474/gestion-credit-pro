@@ -167,6 +167,11 @@
 
     <section id="panel-remboursements" hidden>
       <h2>Remboursement</h2>
+      <p>Recherchez un client par son nom, son numéro complet, son adresse, un produit ou un motif de crédit. Ouvrez son dossier pour consulter les paiements et encaisser directement.</p>
+      <label for="recherche-remboursements">Rechercher un client ou un crédit</label>
+      <input id="recherche-remboursements" type="search" placeholder="Nom, téléphone, adresse, produit, motif...">
+      <div id="resultats-recherche-remboursement"></div>
+      <h3>Enregistrer un paiement</h3>
       <form id="form-remboursement">
         <label>Choisir le client</label>
         <select id="remb-client" required>
@@ -178,10 +183,11 @@
         </select>
         <label>Montant remboursé</label>
         <input id="remb-montant" type="number" min="0.01" step="0.01" required>
+        <div id="apercu-remboursement" aria-live="polite"><p>Choisissez un crédit pour voir le calcul du solde.</p></div>
         <button type="submit">Confirmer le remboursement</button>
       </form>
       <h3>Historique des remboursements</h3>
-      <input id="recherche-remboursements" type="search" placeholder="Rechercher : client, téléphone, produit, montant...">
+      <h3>Historique des paiements enregistrés</h3>
       <div id="liste-remboursements"></div>
     </section>
 
@@ -258,7 +264,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=12"></script>
+<script type="module" src="js/main.js?v=13"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
