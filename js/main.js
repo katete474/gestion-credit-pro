@@ -1244,47 +1244,135 @@ async function enregistrerRemboursement(event) {
   }
 }
 
-/* 14. HISTORIQUE GÉNÉRAL */
+/* 14. HISTORIQUE ET INVENTAIRES */
+
+function obtenirPeriodeHistorique() {
+  const type = $("historique-periode")?.value || "jour";
+  const valeur = $("historique-date")?.value;
+  const morceaux = valeur ? valeur.split("-").map(Number) : [];
+  const annee = morceaux[0] || new Date().getFullYear();
+  const mois = morceaux[1] || new Date().getMonth() + 1;
+  const jour = morceaux[2] || new Date().getDate();
+  const reference = new Date(annee, mois - 1, jour);
+  let debut, fin, libelle;
+
+  if (type === "jour") {
+    debut = new Date(annee, mois - 1, jour);
+    fin = new Date(annee, mois - 1, jour + 1);
+    libelle = "Journalier — " + debut.toLocaleDateString("fr-FR");
+  } else if (type === "semaine") {
+    debut = new Date(reference);
+    debut.setDate(debut.getDate() - ((debut.getDay() + 6) % 7));
+    debut.setHours(0, 0, 0, 0);
+    fin = new Date(debut);
+    fin.setDate(fin.getDate() + 7);
+    libelle = "Hebdomadaire — du " + debut.toLocaleDateString("fr-FR") +
+      " au " + new Date(fin.getTime() - 1).toLocaleDateString("fr-FR");
+  } else if (type === "mois") {
+    debut = new Date(annee, mois - 1, 1);
+    fin = new Date(annee, mois, 1);
+    libelle = "Mensuel — " + debut.toLocaleDateString("fr-FR", {month:"long", year:"numeric"});
+  } else {
+    debut = new Date(annee, 0, 1);
+    fin = new Date(annee + 1, 0, 1);
+    libelle = "Annuel — " + annee;
+  }
+  return {debut:debut.getTime(), fin:fin.getTime(), libelle};
+}
+
+function operationsHistorique() {
+  return [
+    ...dettes.map(d => ({
+      type:"Dette", nom:d.produit, montant:Number(d.montant || 0),
+      monnaie:d.monnaie || "FC", date:d.dateCreation, clientId:d.clientId,
+      solde:Number(d.solde ?? d.montant ?? 0)
+    })),
+    ...remboursements.map(r => ({
+      type:"Remboursement", nom:r.produit, montant:Number(r.montant || 0),
+      monnaie:r.monnaie || "FC", date:r.dateCreation, clientId:r.clientId,
+      solde:null
+    }))
+  ].sort((a,b) => dateValeur(b.date)-dateValeur(a.date));
+}
 
 function afficherHistorique() {
-  const operations = [
-    ...dettes.map(d => ({
-      type: "Dette",
-      nom: d.produit,
-      montant: d.montant,
-      monnaie: d.monnaie,
-      date: d.dateCreation,
-      clientId: d.clientId
-    })),
-
-    ...remboursements.map(r => ({
-      type: "Remboursement",
-      nom: r.produit,
-      montant: r.montant,
-      monnaie: r.monnaie,
-      date: r.dateCreation,
-      clientId: r.clientId
-    }))
-  ];
-
-  operations.sort((a, b) =>
-    dateValeur(b.date) - dateValeur(a.date)
-  );
-
-  $("liste-historique").innerHTML = operations.length
-    ? operations.map(o => {
+  const zone = $("liste-historique");
+  if (!zone) return;
+  const periode = obtenirPeriodeHistorique();
+  const operations = operationsHistorique().filter(o => {
+    const date = dateValeur(o.date);
+    return date >= periode.debut && date < periode.fin;
+  });
+  const totaux = {};
+  operations.forEach(o => {
+    const monnaie = o.monnaie || "FC";
+    if (!totaux[monnaie]) totaux[monnaie] = {dettes:0, remboursements:0};
+    if (o.type === "Dette") totaux[monnaie].dettes += o.montant;
+    else totaux[monnaie].remboursements += o.montant;
+  });
+  const resume = Object.entries(totaux).map(([monnaie,t]) =>
+    "<div class='item'><strong>" + escapeHTML(monnaie) +
+    "</strong><p>Total des crédits : " + montant(t.dettes) + " " + escapeHTML(monnaie) +
+    "</p><p>Total remboursé : " + montant(t.remboursements) + " " + escapeHTML(monnaie) +
+    "</p></div>"
+  ).join("");
+  zone.innerHTML = "<h3>" + escapeHTML(periode.libelle) + "</h3>" +
+    "<p>Nombre d'opérations : <strong>" + operations.length + "</strong></p>" +
+    (resume || "<p>Aucun mouvement pour cette période.</p>") +
+    operations.map(o => {
       const client = clients.find(c => c.id === o.clientId);
+      return "<div class='item'><strong>" + escapeHTML(o.type) + " : " +
+        escapeHTML(o.nom || "") + "</strong><p>Client : " +
+        escapeHTML(client?.nom || "Client inconnu") + "</p><p>Montant : " +
+        montant(o.montant) + " " + escapeHTML(o.monnaie) +
+        (o.solde === null ? "" : "</p><p>Solde restant : " + montant(o.solde) +
+        " " + escapeHTML(o.monnaie)) + "</p><small>" +
+        escapeHTML(dateTexte(o.date)) + "</small></div>";
+    }).join("");
+}
 
-      return `
-        <div class="item">
-          <strong>${escapeHTML(o.type)} : ${escapeHTML(o.nom || "")}</strong>
-          <p>Client : ${escapeHTML(client?.nom || "Client inconnu")}</p>
-          <p>Montant : ${montant(o.montant)} ${escapeHTML(o.monnaie)}</p>
-          <small>${dateTexte(o.date)}</small>
-        </div>
-      `;
-    }).join("")
-    : "<p>Aucune opération enregistrée.</p>";
+function imprimerInventaire() {
+  const periode = obtenirPeriodeHistorique();
+  const operations = operationsHistorique().filter(o => {
+    const date = dateValeur(o.date);
+    return date >= periode.debut && date < periode.fin;
+  });
+  const totaux = {};
+  operations.forEach(o => {
+    const monnaie = o.monnaie || "FC";
+    if (!totaux[monnaie]) totaux[monnaie] = {dettes:0, remboursements:0};
+    if (o.type === "Dette") totaux[monnaie].dettes += o.montant;
+    else totaux[monnaie].remboursements += o.montant;
+  });
+  const resume = Object.entries(totaux).map(([monnaie,t]) =>
+    "<p><strong>" + escapeHTML(monnaie) + "</strong> — Crédits : " +
+    montant(t.dettes) + " | Remboursements : " + montant(t.remboursements) + "</p>"
+  ).join("");
+  const lignes = operations.map(o => {
+    const client = clients.find(c => c.id === o.clientId);
+    return "<tr><td>" + escapeHTML(dateTexte(o.date)) + "</td><td>" +
+      escapeHTML(o.type) + "</td><td>" + escapeHTML(client?.nom || "Client inconnu") +
+      "</td><td>" + escapeHTML(o.nom || "") + "</td><td>" +
+      montant(o.montant) + " " + escapeHTML(o.monnaie) + "</td><td>" +
+      (o.solde === null ? "—" : montant(o.solde) + " " + escapeHTML(o.monnaie)) +
+      "</td></tr>";
+  }).join("");
+  const fenetre = window.open("", "_blank");
+  if (!fenetre) {
+    alert("Autorisez les fenêtres pop-up pour imprimer l'inventaire.");
+    return;
+  }
+  fenetre.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Inventaire GESTION CRÉDIT PRO</title><style>body{font-family:Arial;padding:20px;color:#172b45}h1{color:#123c69}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:12px}th{background:#edf2f7}</style></head><body><h1>GESTION CRÉDIT PRO</h1><h2>" +
+    escapeHTML(periode.libelle) + "</h2><p>Commerce : " +
+    escapeHTML(commerce?.nom || "Mon commerce") + "</p><p>Imprimé le : " +
+    new Date().toLocaleString("fr-FR") + "</p>" + (resume || "<p>Aucun mouvement.</p>") +
+    "<p>Nombre d'opérations : " + operations.length +
+    "</p><table><thead><tr><th>Date</th><th>Type</th><th>Client</th><th>Produit</th><th>Montant</th><th>Solde</th></tr></thead><tbody>" +
+    (lignes || "<tr><td colspan='6'>Aucune opération</td></tr>") +
+    "</tbody></table></body></html>");
+  fenetre.document.close();
+  fenetre.focus();
+  fenetre.print();
 }
 
 /* 15. TABLEAU DE BORD */
@@ -1365,6 +1453,19 @@ function connecterEvenements() {
     "submit",
     envoyerDemandeAbonnement
   );
+
+  const dateHistorique = $("historique-date");
+  if (dateHistorique) {
+    const maintenant = new Date();
+    dateHistorique.value = [
+      maintenant.getFullYear(),
+      String(maintenant.getMonth() + 1).padStart(2, "0"),
+      String(maintenant.getDate()).padStart(2, "0")
+    ].join("-");
+  }
+  $("historique-periode")?.addEventListener("change", afficherHistorique);
+  $("historique-date")?.addEventListener("change", afficherHistorique);
+  $("btn-imprimer-inventaire")?.addEventListener("click", imprimerInventaire);
 
   $("abonnement-operateur").addEventListener(
     "change",
