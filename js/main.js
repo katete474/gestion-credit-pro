@@ -533,6 +533,16 @@ function dateFinAbonnement() {
       commerce.finEssaiTimestamp || commerce.finEssai;
   }
 
+  // L'essai est calculé depuis dateCreation, horodaté par Firebase.
+  // On ne dépend donc jamais de l'horloge ou du fuseau du téléphone.
+  if (!valeur && commerce.statut === "essai" && commerce.dateCreation) {
+    const creation = typeof commerce.dateCreation.toDate === "function"
+      ? commerce.dateCreation.toDate()
+      : new Date(commerce.dateCreation);
+    if (!Number.isNaN(creation.getTime())) {
+      return new Date(creation.getTime() + 3 * 24 * 60 * 60 * 1000);
+    }
+  }
   if (!valeur) return null;
   const date = typeof valeur.toDate === "function" ? valeur.toDate() : new Date(valeur);
   return Number.isNaN(date.getTime()) ? null : date;
@@ -751,18 +761,11 @@ async function creerCommerce(event) {
   }
 
   try {
-    const maintenant = new Date();
-
-    const debutEssai = maintenant.toISOString();
-
-    const finEssaiDate = new Date(
-      maintenant.getTime() + 3 * 24 * 60 * 60 * 1000
-    );
-    const finEssai = finEssaiDate.toISOString();
-
     abonnementBloque = false;
 
-    commerce = {
+    // Firebase attribue l'heure officielle du serveur à dateCreation.
+    // Aucun calcul de date locale n'intervient dans la création du commerce.
+    await setDoc(doc(db, "commercants", uid), {
       uid,
       identifiant: identifiantCompte || "",
       nom,
@@ -772,14 +775,15 @@ async function creerCommerce(event) {
       dateRappelIdentifiants: serverTimestamp(),
       dateCreation: serverTimestamp(),
       statut: "essai",
-      debutEssai,
-      finEssai,
-      debutEssaiTimestamp: Timestamp.fromDate(maintenant),
-      finEssaiTimestamp: Timestamp.fromDate(finEssaiDate),
       derniereActivite: serverTimestamp()
-    };
+    });
 
-    await setDoc(doc(db, "commercants", uid), commerce);
+    // Relire le document pour récupérer l'horodatage réel attribué par Firebase.
+    const commerceCree = await getDoc(doc(db, "commercants", uid));
+    if (!commerceCree.exists()) {
+      throw new Error("Le commerce a été créé mais sa confirmation est introuvable.");
+    }
+    commerce = commerceCree.data();
 
     $("top-nom").textContent = nom;
     actualiserAbonnement();
