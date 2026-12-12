@@ -64,6 +64,10 @@ service cloud.firestore {
         allow read, write: if estProprietaire(uid) || estAdministrateur();
       }
 
+      match /ventes/{documentId} {
+        allow read, write: if estProprietaire(uid) || estAdministrateur();
+      }
+
       match /demandesAbonnement/{documentId} {
         allow read: if estProprietaire(uid) || estAdministrateur();
         allow create: if estProprietaire(uid)
