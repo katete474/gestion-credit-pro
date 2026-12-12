@@ -3,24 +3,28 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Vérifie que l'utilisateur possède une session Firebase valide.
     function estConnecte() {
       return request.auth != null;
     }
 
+    // Compte administrateur officiel de GESTION CRÉDIT PRO.
     function estAdministrateur() {
       return estConnecte()
         && request.auth.token.email == "adralbakatetekabango@gmail.com";
     }
 
+    // Chaque commerçant est limité à son propre dossier.
     function estProprietaire(uid) {
       return estConnecte() && request.auth.uid == uid;
     }
 
     match /commercants/{uid} {
+
       allow get: if estProprietaire(uid) || estAdministrateur();
       allow list: if estAdministrateur();
 
-      // Les dates proviennent du serveur Firebase, jamais du téléphone.
+      // Création du commerce : les dates doivent provenir de l'heure Firebase.
       allow create: if estProprietaire(uid)
         && request.resource.data.keys().hasAll([
           "uid", "identifiant", "nom", "telephone",
@@ -37,12 +41,14 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.identifiant is string
         && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
         && request.resource.data.telephone is string
         && request.resource.data.statut == "essai"
         && request.resource.data.dateCreation == request.time
         && request.resource.data.dateRappelIdentifiants == request.time
         && request.resource.data.derniereActivite == request.time;
 
+      // Le commerçant ne peut modifier que ces champs de son profil.
       allow update: if estAdministrateur()
         || (
           estProprietaire(uid)
@@ -52,40 +58,95 @@ service cloud.firestore {
 
       allow delete: if estAdministrateur();
 
+      // CLIENTS : accès limité au propriétaire du commerce et à l'administrateur.
       match /clients/{documentId} {
         allow read, write: if estProprietaire(uid) || estAdministrateur();
       }
 
+      // DETTES : conservées dans leur sous-collection séparée.
       match /dettes/{documentId} {
         allow read, write: if estProprietaire(uid) || estAdministrateur();
       }
 
+      // REMBOURSEMENTS : conservés dans leur sous-collection séparée.
       match /remboursements/{documentId} {
         allow read, write: if estProprietaire(uid) || estAdministrateur();
       }
 
-      match /ventes/{documentId} {
-        allow read, write: if estProprietaire(uid) || estAdministrateur();
+      // VENTES AU COMPTANT :
+      // - lecture réservée au commerçant propriétaire et à l'administrateur ;
+      // - création uniquement par le propriétaire ;
+      // - champs obligatoires et types contrôlés ;
+      // - horodatage obligatoirement fourni par le serveur Firebase ;
+      // - aucune modification/suppression par le commerçant après enregistrement.
+      match /ventes/{venteId} {
+
+        allow read: if estProprietaire(uid) || estAdministrateur();
+
+        allow create: if estProprietaire(uid)
+          && request.resource.data.keys().hasAll([
+            "clientId",
+            "clientNom",
+            "clientTelephone",
+            "produits",
+            "montantTotal",
+            "monnaie",
+            "dateCreation"
+          ])
+          && request.resource.data.keys().hasOnly([
+            "clientId",
+            "clientNom",
+            "clientTelephone",
+            "produits",
+            "montantTotal",
+            "monnaie",
+            "dateCreation"
+          ])
+          && request.resource.data.clientId is string
+          && request.resource.data.clientId.size() > 0
+          && request.resource.data.clientNom is string
+          && request.resource.data.clientNom.size() > 0
+          && request.resource.data.clientNom.size() <= 120
+          && request.resource.data.clientTelephone is string
+          && request.resource.data.clientTelephone.size() <= 30
+          && request.resource.data.produits is list
+          && request.resource.data.produits.size() >= 1
+          && request.resource.data.produits.size() <= 30
+          && request.resource.data.montantTotal is number
+          && request.resource.data.montantTotal > 0
+          && request.resource.data.montantTotal <= 1000000000000
+          && request.resource.data.monnaie in ["FC", "USD"]
+          && request.resource.data.dateCreation == request.time;
+
+        // Une vente validée est conservée comme preuve comptable.
+        // Seul l'administrateur peut exceptionnellement la corriger/supprimer.
+        allow update, delete: if estAdministrateur();
       }
 
-      match /demandesAbonnement/{documentId} {
+      // DEMANDES D'ABONNEMENT.
+      match /demandesAbonnement/{demandeId} {
         allow read: if estProprietaire(uid) || estAdministrateur();
+
         allow create: if estProprietaire(uid)
           && request.resource.data.status == "en_attente"
           && request.resource.data.duree is int
           && request.resource.data.montant is number
           && request.resource.data.operateur in ["Orange Money", "Airtel Money"]
           && request.resource.data.reference is string
-          && request.resource.data.dateCreation is timestamp;
+          && request.resource.data.dateCreation == request.time;
+
         allow update, delete: if estAdministrateur();
       }
     }
 
+    // Paramètres visibles par les utilisateurs connectés ;
+    // seules les modifications administrateur sont autorisées.
     match /parametres/{documentId} {
       allow read: if estConnecte();
       allow write: if estAdministrateur();
     }
 
+    // Refus par défaut de tout accès non explicitement autorisé.
     match /{document=**} {
       allow read, write: if false;
     }
