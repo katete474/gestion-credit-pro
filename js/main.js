@@ -548,6 +548,24 @@ async function deconnecterCommerce() {
 function dateFinAbonnement() {
   if (!commerce) return null;
 
+  // Les abonnements validés utilisent l'heure officielle de Firebase
+  // et la durée achetée. Les anciens champs restent lus pour compatibilité.
+  if (
+    commerce.statut === "actif" &&
+    commerce.debutAbonnementTimestamp &&
+    Number.isInteger(Number(commerce.dureeAbonnementJours)) &&
+    Number(commerce.dureeAbonnementJours) > 0
+  ) {
+    const debut = typeof commerce.debutAbonnementTimestamp.toDate === "function"
+      ? commerce.debutAbonnementTimestamp.toDate()
+      : new Date(commerce.debutAbonnementTimestamp);
+    if (!Number.isNaN(debut.getTime())) {
+      return new Date(
+        debut.getTime() + Number(commerce.dureeAbonnementJours) * 24 * 60 * 60 * 1000
+      );
+    }
+  }
+
   let valeur = null;
   if (commerce.statut === "actif") {
     valeur = commerce.finAbonnementTimestamp || commerce.finAbonnement;
@@ -558,8 +576,7 @@ function dateFinAbonnement() {
       commerce.finEssaiTimestamp || commerce.finEssai;
   }
 
-  // L'essai est calculé depuis dateCreation, horodaté par Firebase.
-  // On ne dépend donc jamais de l'horloge ou du fuseau du téléphone.
+  // Pour l'essai, dateCreation est horodatée par Firebase.
   if (!valeur && commerce.statut === "essai" && commerce.dateCreation) {
     const creation = typeof commerce.dateCreation.toDate === "function"
       ? commerce.dateCreation.toDate()
@@ -568,6 +585,7 @@ function dateFinAbonnement() {
       return new Date(creation.getTime() + 3 * 24 * 60 * 60 * 1000);
     }
   }
+
   if (!valeur) return null;
   const date = typeof valeur.toDate === "function" ? valeur.toDate() : new Date(valeur);
   return Number.isNaN(date.getTime()) ? null : date;
