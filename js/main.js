@@ -229,7 +229,7 @@ function afficherCoordonneesPaiement() {
       "<li>Choisissez la monnaie <strong>FC/CDF</strong>, puis l'option d'envoi/transfert d'argent.</li>" +
       "<li>Saisissez le numéro ci-dessus et le montant de votre abonnement.</li>" +
       "<li>Vérifiez le nom du bénéficiaire et le montant, puis confirmez avec votre code secret.</li></ol>" +
-      "<p><strong>Autre possibilité :</strong> rendez-vous auprès d'un agent ou dans un shop Airtel Money, demandez un dépôt (Cash In) sur le numéro indiqué et attendez le SMS de confirmation.</p>";
+      "<p><strong>Autre possibilité :</strong> rendez-vous auprès d'un agent ou dans un shop Airtel Money et demandez-lui d'effectuer un transfert vers le numéro indiqué. Vérifiez le bénéficiaire et attendez le SMS de confirmation.</p>";
 
   bloc.innerHTML = numero
     ? "<div style='background:#eef7ff;border:1px solid #b8d8f5;border-radius:10px;padding:14px'>" +
