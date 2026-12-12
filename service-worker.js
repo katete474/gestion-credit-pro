@@ -8,6 +8,7 @@ const APP_FILES = [
   "./manifest.webmanifest",
   "./css/style.css",
   "./js/main.js?v=15",
+  "./js/ventes.js",
   "./icons/icon.svg"
 ];
 
