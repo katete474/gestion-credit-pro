@@ -90,9 +90,13 @@ function afficherVue(id) {
 function normaliserRecherche(value) {
   return String(value ?? "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
+}
+
+function normaliserTelephone(value) {
+  return String(value ?? "").replace(/\D/g, "");
 }
 
 function texteRechercheClient(client) {
@@ -763,6 +767,9 @@ async function creerCommerce(event) {
       identifiant: identifiantCompte || "",
       nom,
       telephone,
+      identifiantsRappeles: true,
+      nombreRappelsIdentifiants: 3,
+      dateRappelIdentifiants: serverTimestamp(),
       dateCreation: serverTimestamp(),
       statut: "essai",
       debutEssai,
@@ -972,26 +979,107 @@ async function chargerDonnees() {
 /* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
-  const recherche = normaliserRecherche($("recherche-client")?.value || "");
+  const rechercheBrute = $("recherche-client")?.value || "";
+  const recherche = normaliserRecherche(rechercheBrute);
+  const rechercheChiffres = normaliserTelephone(rechercheBrute);
 
-  const resultat = clients.filter(client =>
-    normaliserRecherche(texteRechercheClient(client)).includes(recherche) ||
-    dettes.some(d => d.clientId === client.id && operationCorrespondRecherche(d, recherche)) ||
-    remboursements.some(r => r.clientId === client.id && operationCorrespondRecherche(r, recherche))
-  );
+  const resultat = clients.filter(client => {
+    const texteClient = normaliserRecherche(texteRechercheClient(client));
+    const telephone = normaliserTelephone(client.telephone);
+    const correspondClient = !recherche ||
+      texteClient.includes(recherche) ||
+      (rechercheChiffres && telephone.includes(rechercheChiffres));
+
+    return correspondClient ||
+      dettes.some(d => d.clientId === client.id && operationCorrespondRecherche(d, recherche)) ||
+      remboursements.some(r => r.clientId === client.id && operationCorrespondRecherche(r, recherche));
+  });
 
   $("liste-clients").innerHTML = resultat.length
-    ? resultat.map(client => `
-      <div class="item">
-        <strong>${escapeHTML(client.nom)}</strong>
-        <p>Téléphone : ${escapeHTML(client.telephone || "Non renseigné")}</p>
-        <p>Adresse : ${escapeHTML(client.adresse || "Non renseignée")}</p>
-        <button type="button" data-delete-client="${client.id}">
-          Supprimer
-        </button>
-      </div>
-    `).join("")
-    : "<p>Aucun client trouvé.</p>";
+    ? resultat.map(client => {
+      const dettesClient = dettes
+        .filter(d => d.clientId === client.id)
+        .sort((a, b) => dateValeur(b.dateCreation) - dateValeur(a.dateCreation));
+      const remboursementsClient = remboursements
+        .filter(r => r.clientId === client.id)
+        .sort((a, b) => dateValeur(b.dateCreation) - dateValeur(a.dateCreation));
+      const totaux = {};
+      dettesClient.forEach(d => {
+        const monnaie = d.monnaie || "FC";
+        if (!totaux[monnaie]) totaux[monnaie] = {initial:0, paye:0, solde:0};
+        totaux[monnaie].initial += Number(d.montant || 0);
+        totaux[monnaie].paye += Number(d.montantPaye || 0);
+        totaux[monnaie].solde += Number(d.solde ?? d.montant ?? 0);
+      });
+
+      const autresChamps = Object.entries(client)
+        .filter(([cle, valeur]) =>
+          !["id", "nom", "telephone", "adresse", "dateCreation"].includes(cle) &&
+          valeur !== null && valeur !== undefined &&
+          (typeof valeur === "string" || typeof valeur === "number" || typeof valeur === "boolean")
+        )
+        .map(([cle, valeur]) => `<p><strong>${escapeHTML(cle)} :</strong> ${escapeHTML(valeur)}</p>`)
+        .join("");
+
+      const resumeDettes = dettesClient.length
+        ? dettesClient.map(d => `
+          <div class="item">
+            <strong>${escapeHTML(d.produit || "Produit non précisé")}</strong>
+            <p>Motif : ${escapeHTML(d.motif || "Non précisé")}</p>
+            <p>Montant initial : ${montant(d.montant)} ${escapeHTML(d.monnaie || "FC")}</p>
+            <p>Déjà payé : ${montant(d.montantPaye || 0)} ${escapeHTML(d.monnaie || "FC")}</p>
+            <p>Solde restant : <strong>${montant(d.solde ?? d.montant ?? 0)} ${escapeHTML(d.monnaie || "FC")}</strong></p>
+            <p>Date : ${escapeHTML(dateTexte(d.dateCreation))}</p>
+          </div>
+        `).join("")
+        : "<p>Aucune dette enregistrée.</p>";
+
+      const resumeRemboursements = remboursementsClient.length
+        ? remboursementsClient.map(r => `
+          <div class="item">
+            <strong>Remboursement : ${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")}</strong>
+            <p>Produit : ${escapeHTML(r.produit || "Non précisé")}</p>
+            <p>Date : ${escapeHTML(dateTexte(r.dateCreation))}</p>
+          </div>
+        `).join("")
+        : "<p>Aucun remboursement enregistré.</p>";
+
+      const resumeTotaux = Object.entries(totaux).map(([monnaie, t]) => `
+        <div class="item">
+          <strong>Bilan en ${escapeHTML(monnaie)}</strong>
+          <p>Total des dettes : ${montant(t.initial)} ${escapeHTML(monnaie)}</p>
+          <p>Total remboursé : ${montant(t.paye)} ${escapeHTML(monnaie)}</p>
+          <p>Solde restant : <strong>${montant(t.solde)} ${escapeHTML(monnaie)}</strong></p>
+        </div>
+      `).join("");
+
+      return `
+        <details class="item dossier-client">
+          <summary style="cursor:pointer">
+            <strong>${escapeHTML(client.nom || "Client sans nom")}</strong>
+            <p>Téléphone complet : <strong>${escapeHTML(client.telephone || "Non renseigné")}</strong></p>
+            <p>Adresse : ${escapeHTML(client.adresse || "Non renseignée")}</p>
+            <small>Toucher ici pour ouvrir le dossier complet</small>
+          </summary>
+          <div class="dossier-client-contenu">
+            <h3>Fiche complète du client</h3>
+            <p><strong>Nom complet :</strong> ${escapeHTML(client.nom || "Non renseigné")}</p>
+            <p><strong>Numéro complet :</strong> ${escapeHTML(client.telephone || "Non renseigné")}</p>
+            <p><strong>Adresse :</strong> ${escapeHTML(client.adresse || "Non renseignée")}</p>
+            <p><strong>Enregistré le :</strong> ${escapeHTML(dateTexte(client.dateCreation))}</p>
+            ${autresChamps}
+            <h4>Bilan des dettes</h4>
+            ${resumeTotaux || "<p>Aucun montant enregistré.</p>"}
+            <h4>Dettes et produits</h4>
+            ${resumeDettes}
+            <h4>Remboursements</h4>
+            ${resumeRemboursements}
+            <button type="button" data-delete-client="${escapeHTML(client.id)}">Supprimer ce client</button>
+          </div>
+        </details>
+      `;
+    }).join("")
+    : "<p>Aucun client trouvé. Vérifiez le nom, le numéro ou l'adresse recherchés.</p>";
 
   remplirSelectClients();
 }
