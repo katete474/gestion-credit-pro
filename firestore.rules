@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estConnecte() {
+      return request.auth != null;
+    }
+
+    function estAdministrateur() {
+      return estConnecte()
+        && request.auth.token.email == "adralbakatetekabango@gmail.com";
+    }
+
+    function estProprietaire(uid) {
+      return estConnecte() && request.auth.uid == uid;
+    }
+
+    match /commercants/{uid} {
+      // Un commerçant ne lit que son propre commerce.
+      // L'administrateur autorisé peut consulter tous les commerces.
+      allow read: if estProprietaire(uid) || estAdministrateur();
+
+      // Création initiale limitée à un essai gratuit de trois jours maximum.
+      allow create: if estProprietaire(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.statut == "essai"
+        && request.resource.data.identifiant is string
+        && request.resource.data.finEssaiTimestamp is timestamp
+        && request.resource.data.finEssaiTimestamp > request.time
+        && request.resource.data.finEssaiTimestamp <= request.time + duration.value(3, "d");
+
+      // Le commerçant ne peut modifier que son identifiant de connexion
+      // et sa date de dernière activité. Les abonnements restent administrés.
+      allow update: if estAdministrateur()
+        || (
+          estProprietaire(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["identifiant", "derniereActivite"])
+        );
+
+      allow delete: if estAdministrateur();
+
+      // Clients, dettes, remboursements et demandes d'abonnement
+      // sont rangés sous l'identifiant Firebase unique du commerçant.
+      match /{sousCollection}/{documentId} {
+        allow read, write: if estProprietaire(uid) || estAdministrateur();
+      }
+    }
+
+    // Paramètres de paiement communs à l'application :
+    // lecture pour les comptes connectés, modification admin uniquement.
+    match /parametres/{documentId} {
+      allow read: if estConnecte();
+      allow write: if estAdministrateur();
+    }
+
+    // Tout autre document est fermé par défaut.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
