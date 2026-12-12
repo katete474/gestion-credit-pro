@@ -107,6 +107,7 @@ service cloud.firestore {
         allow read: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
 
         allow create: if estProprietaire(uid)
+          && abonnementValide(uid)
           && request.resource.data.keys().hasAll([
             "clientId",
             "clientNom",
