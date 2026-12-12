@@ -404,10 +404,38 @@ logoutBtn?.addEventListener("click", async () => {
    STATISTIQUES
 ========================================= */
 
+function dateFinAbonnementAdmin(commerce) {
+  if (
+    commerce.debutAbonnementTimestamp &&
+    Number.isInteger(Number(commerce.dureeAbonnementJours)) &&
+    Number(commerce.dureeAbonnementJours) > 0
+  ) {
+    const debut = dateValeur(commerce.debutAbonnementTimestamp);
+    if (debut > 0) {
+      return new Date(
+        debut + Number(commerce.dureeAbonnementJours) * 24 * 60 * 60 * 1000
+      );
+    }
+  }
+
+  return commerce.finAbonnementTimestamp || commerce.finAbonnement || null;
+}
+
+function dateFinEssaiAdmin(commerce) {
+  if (commerce.finEssaiTimestamp || commerce.finEssai) {
+    return commerce.finEssaiTimestamp || commerce.finEssai;
+  }
+
+  const creation = dateValeur(commerce.dateCreation);
+  return creation > 0
+    ? new Date(creation + 3 * 24 * 60 * 60 * 1000)
+    : null;
+}
+
 function analyserCommerce(commerce) {
   const maintenant = Date.now();
-  const finEssai = dateValeur(commerce.finEssai);
-  const finAbonnement = dateValeur(commerce.finAbonnement);
+  const finEssai = dateValeur(dateFinEssaiAdmin(commerce));
+  const finAbonnement = dateValeur(dateFinAbonnementAdmin(commerce));
   const derniereActivite = dateValeur(commerce.derniereActivite);
   const statut = String(commerce.statut || "").toLowerCase();
 
@@ -585,11 +613,11 @@ async function chargerCommercants() {
             <button type="button" class="copy-merchant-access" data-copy-merchant="${securiser(uid)}">Copier la fiche d'assistance</button>
             <p>Statut : <strong>${securiser(statutAffiche)}</strong></p>
             <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
-            <p>Fin de l'essai : ${securiser(dateTexte(commerce.finEssai))}</p>
-            <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
-            <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
+            <p>Fin de l'essai : ${securiser(dateTexte(dateFinEssaiAdmin(commerce)))}</p>
+            <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnementTimestamp || commerce.debutAbonnement))}</p>
+            <p>Fin abonnement : ${securiser(dateTexte(dateFinAbonnementAdmin(commerce)))}</p>
             <p><strong>Temps restant :</strong> ${(() => {
-              const dateFin = etat.abonnementActif ? commerce.finAbonnement : (etat.essai ? commerce.finEssai : commerce.finAbonnement);
+              const dateFin = etat.abonnementActif ? dateFinAbonnementAdmin(commerce) : (etat.essai ? dateFinEssaiAdmin(commerce) : dateFinAbonnementAdmin(commerce));
               const fin = dateValeur(dateFin);
               if (!fin) return "Non défini";
               const jours = Math.ceil((fin - Date.now()) / 86400000);
