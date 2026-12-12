@@ -19,13 +19,36 @@ service cloud.firestore {
       return estConnecte() && request.auth.uid == uid;
     }
 
+    // Vérifie l'abonnement avec l'heure serveur de chaque requête Firestore.
+    // Les anciens abonnements actifs sans horodatage nouveau restent compatibles
+    // jusqu'à leur migration/renouvellement.
+    function abonnementValide(uid) {
+      let commerce = get(/databases/$(database)/documents/commercants/$(uid)).data;
+
+      return (
+        commerce.statut == "actif"
+        && commerce.debutAbonnementTimestamp is timestamp
+        && commerce.dureeAbonnementJours is int
+        && commerce.dureeAbonnementJours > 0
+        && request.time < commerce.debutAbonnementTimestamp
+          + duration.value(commerce.dureeAbonnementJours, "d")
+      ) || (
+        commerce.statut == "essai"
+        && commerce.dateCreation is timestamp
+        && request.time < commerce.dateCreation + duration.value(3, "d")
+      ) || (
+        commerce.statut == "actif"
+        && !(commerce.debutAbonnementTimestamp is timestamp)
+      );
+    }
+
     match /commercants/{uid} {
 
       allow get: if estProprietaire(uid) || estAdministrateur();
       allow list: if estAdministrateur();
 
       // Création du commerce : les dates doivent provenir de l'heure Firebase.
-      allow create: if estProprietaire(uid)
+      allow create: if estProprietaire(uid) && abonnementValide(uid)
         && request.resource.data.keys().hasAll([
           "uid", "identifiant", "nom", "telephone",
           "identifiantsRappeles", "nombreRappelsIdentifiants",
@@ -60,17 +83,17 @@ service cloud.firestore {
 
       // CLIENTS : accès limité au propriétaire du commerce et à l'administrateur.
       match /clients/{documentId} {
-        allow read, write: if estProprietaire(uid) || estAdministrateur();
+        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // DETTES : conservées dans leur sous-collection séparée.
       match /dettes/{documentId} {
-        allow read, write: if estProprietaire(uid) || estAdministrateur();
+        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // REMBOURSEMENTS : conservés dans leur sous-collection séparée.
       match /remboursements/{documentId} {
-        allow read, write: if estProprietaire(uid) || estAdministrateur();
+        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // VENTES AU COMPTANT :
@@ -81,7 +104,7 @@ service cloud.firestore {
       // - aucune modification/suppression par le commerçant après enregistrement.
       match /ventes/{venteId} {
 
-        allow read: if estProprietaire(uid) || estAdministrateur();
+        allow read: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
 
         allow create: if estProprietaire(uid)
           && request.resource.data.keys().hasAll([
