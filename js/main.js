@@ -294,7 +294,7 @@ async function creerCompteCommercant(event) {
   const pin = $("auth-pin").value.trim();
   const confirmation = $("auth-pin-confirm").value.trim();
 
-  if (!/^\d{6}$/.test(pin)) {
+  if (!/^\\d{6}$/.test(pin)) {
     message(
       "auth-message",
       "Le code PIN doit contenir exactement 6 chiffres.",
@@ -313,37 +313,66 @@ async function creerCompteCommercant(event) {
   }
 
   $("btn-auth-submit").disabled = true;
-  message("auth-message", "Création du compte en cours...");
+  message("auth-message", "Préparation de votre identifiant...");
 
   try {
-    let identifiant = "";
-    let resultat = null;
-
     const ancienCompteAnonyme = auth.currentUser?.isAnonymous
       ? auth.currentUser
       : null;
 
-    for (let tentative = 0; tentative < 5; tentative++) {
-      identifiant = nouvelIdentifiant();
+    let compteCree = false;
+
+    // Le compte Firebase n'est PAS créé à ce stade.
+    // L'identifiant et le PIN sont d'abord présentés trois fois.
+    while (!compteCree) {
+      const identifiant = nouvelIdentifiant();
+
+      const premierMessage =
+        "PREMIER RAPPEL — NOTE ET CONSERVE TES ACCÈS\\n\\n" +
+        "Ton identifiant : " + identifiant + "\\n" +
+        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "Écris immédiatement ces deux informations dans un cahier " +
+        "ou enregistre-les dans ton téléphone, dans un endroit sûr. " +
+        "Ne partage jamais ton PIN avec quelqu'un.";
+
+      const deuxiemeMessage =
+        "DEUXIÈME RAPPEL — VÉRIFIE TON ENREGISTREMENT\\n\\n" +
+        "Ton identifiant : " + identifiant + "\\n" +
+        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "As-tu bien enregistré ces deux informations dans ton cahier " +
+        "ou dans ton téléphone ? Vérifie-les avant de continuer.";
+
+      const troisiemeMessage =
+        "TROISIÈME ET DERNIER RAPPEL\\n\\n" +
+        "Ton identifiant : " + identifiant + "\\n" +
+        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "Ces deux informations te serviront chaque fois que tu voudras " +
+        "te connecter à GESTION CRÉDIT PRO. Assure-toi de les avoir " +
+        "conservées.\\n\\n" +
+        "Après avoir cliqué sur OK, ton compte sera créé.";
+
+      alert(premierMessage);
+      alert(deuxiemeMessage);
+      alert(troisiemeMessage);
+
+      // La création réelle ne commence qu'après le troisième OK.
+      message("auth-message", "Enregistrement sécurisé de votre compte en cours...");
+
       const email = emailTechnique(identifiant);
 
       try {
+        let resultat;
+
         if (ancienCompteAnonyme) {
           const credential = EmailAuthProvider.credential(email, pin);
-
-          resultat = await linkWithCredential(
-            ancienCompteAnonyme,
-            credential
-          );
+          resultat = await linkWithCredential(ancienCompteAnonyme, credential);
         } else {
-          resultat = await createUserWithEmailAndPassword(
-            auth,
-            email,
-            pin
-          );
+          resultat = await createUserWithEmailAndPassword(auth, email, pin);
         }
 
-        break;
+        uid = resultat.user.uid;
+        identifiantCompte = identifiant;
+        compteCree = true;
 
       } catch (error) {
         if (
@@ -351,6 +380,13 @@ async function creerCompteCommercant(event) {
           error.code === "auth/credential-already-in-use"
         ) {
           if (ancienCompteAnonyme) throw error;
+
+          // Collision très rare : présenter un nouvel identifiant
+          // et refaire les trois confirmations avant toute création.
+          alert(
+            "Cet identifiant est déjà utilisé. Nous allons en proposer un autre. " +
+            "Enregistre bien le nouvel identifiant et ton PIN."
+          );
           continue;
         }
 
@@ -358,37 +394,7 @@ async function creerCompteCommercant(event) {
       }
     }
 
-    if (!resultat) {
-      throw new Error("Impossible de générer un identifiant disponible.");
-    }
-
-    uid = resultat.user.uid;
-    identifiantCompte = identifiant;
-
-    // Trois rappels successifs pour que le commerçant conserve ses accès.
-    alert(
-      "PREMIER RAPPEL — ENREGISTRE TES ACCÈS\n\n" +
-      "Ton compte GESTION CRÉDIT PRO est créé.\n\n" +
-      "Ton identifiant : " + identifiant + "\n" +
-      "Ton mot de passe (PIN) : " + pin + "\n\n" +
-      "Écris immédiatement ces deux informations dans un cahier " +
-      "et conserve-le dans un endroit sûr. Ne partage ton PIN avec personne."
-    );
-
-    alert(
-      "DEUXIÈME RAPPEL\n\n" +
-      "As-tu bien enregistré ton identifiant et ton mot de passe " +
-      "dans ton cahier ? Vérifie avant de continuer."
-    );
-
-    alert(
-      "TROISIÈME RAPPEL — À NE PAS OUBLIER\n\n" +
-      "Ton identifiant et ton PIN sont indispensables pour te connecter " +
-      "à GESTION CRÉDIT PRO chaque fois que tu voudras utiliser l'application.\n\n" +
-      "Garde-les soigneusement. En cas d'oubli, contacte le service client."
-    );
-
-    await ouvrirCommerce(identifiant);
+    await ouvrirCommerce(identifiantCompte);
 
   } catch (error) {
     message("auth-message", messageErreurAuth(error), true);
