@@ -1273,18 +1273,129 @@ function actualiserDettesRemboursement() {
     `).join("");
 }
 
+function afficherDossiersPourRemboursement() {
+  const zone = $("resultats-recherche-remboursement");
+  if (!zone) return;
+
+  const rechercheBrute = $("recherche-remboursements")?.value || "";
+  const recherche = normaliserRecherche(rechercheBrute);
+  const chiffres = normaliserTelephone(rechercheBrute);
+
+  const resultat = clients.filter(client => {
+    const dettesClient = dettes.filter(d => d.clientId === client.id);
+    const texteClient = normaliserRecherche(texteRechercheClient(client));
+    const correspondClient = !recherche ||
+      texteClient.includes(recherche) ||
+      (chiffres && normaliserTelephone(client.telephone).includes(chiffres));
+    const correspondDette = dettesClient.some(d =>
+      operationCorrespondRecherche(d, recherche)
+    );
+    return correspondClient || correspondDette;
+  });
+
+  zone.innerHTML = resultat.length
+    ? resultat.map(client => {
+      const dettesClient = dettes
+        .filter(d => d.clientId === client.id)
+        .sort((a,b) => dateValeur(b.dateCreation)-dateValeur(a.dateCreation));
+      const dettesClientHtml = dettesClient.length
+        ? dettesClient.map(d => {
+          const initial = Number(d.montant || 0);
+          const paye = Number(d.montantPaye || 0);
+          const solde = Math.max(0, Number(d.solde ?? initial-paye));
+          const monnaie = d.monnaie || "FC";
+          const payee = solde <= 0;
+          return `
+            <div class="item">
+              <strong>${escapeHTML(d.produit || "Crédit sans nom")}</strong>
+              <p>Motif : ${escapeHTML(d.motif || "Non précisé")}</p>
+              <p>Montant initial : ${montant(initial)} ${escapeHTML(monnaie)}</p>
+              <p>Déjà payé : ${montant(paye)} ${escapeHTML(monnaie)}</p>
+              <p>Reste à payer : <strong>${montant(solde)} ${escapeHTML(monnaie)}</strong></p>
+              <p>État : <strong>${payee ? "Entièrement payé — OK" : "Paiement en cours"}</strong></p>
+              <small>Enregistré le : ${escapeHTML(dateTexte(d.dateCreation))}</small>
+              ${payee ? "" : `<button type="button" data-choisir-remboursement="${escapeHTML(d.id)}" data-client-remboursement="${escapeHTML(client.id)}">Encaisser un paiement sur ce crédit</button>`}
+            </div>
+          `;
+        }).join("")
+        : "<p>Aucun crédit enregistré pour ce client.</p>";
+
+      const autresRemboursements = remboursements
+        .filter(r => r.clientId === client.id)
+        .sort((a,b) => dateValeur(b.dateCreation)-dateValeur(a.dateCreation));
+
+      const paiementsHtml = autresRemboursements.length
+        ? "<h4>Historique des paiements reçus</h4>" + autresRemboursements.map(r => `
+          <p>+ ${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")} — ${escapeHTML(r.produit || "Crédit")} — ${escapeHTML(dateTexte(r.dateCreation))}</p>
+        `).join("")
+        : "<p>Aucun paiement reçu pour le moment.</p>";
+
+      return `
+        <details class="item dossier-remboursement">
+          <summary style="cursor:pointer">
+            <strong>${escapeHTML(client.nom || "Client sans nom")}</strong>
+            <p>Téléphone : <strong>${escapeHTML(client.telephone || "Non renseigné")}</strong></p>
+            <p>${dettesClient.length} crédit(s) enregistré(s)</p>
+            <small>Toucher pour voir les dettes et encaisser un paiement</small>
+          </summary>
+          <div>
+            <h4>Dossier du client</h4>
+            <p>Nom : ${escapeHTML(client.nom || "Non renseigné")}</p>
+            <p>Numéro : ${escapeHTML(client.telephone || "Non renseigné")}</p>
+            <p>Adresse : ${escapeHTML(client.adresse || "Non renseignée")}</p>
+            <h4>Crédits, paiements et soldes</h4>
+            ${dettesClientHtml}
+            ${paiementsHtml}
+          </div>
+        </details>
+      `;
+    }).join("")
+    : "<p>Aucun client ou crédit trouvé. Essayez avec un nom, un numéro, un produit ou un motif.</p>";
+}
+
+function afficherApercuRemboursement() {
+  const zone = $("apercu-remboursement");
+  if (!zone) return;
+  const dette = dettes.find(d => d.id === $("remb-dette")?.value);
+  const somme = Number($("remb-montant")?.value || 0);
+
+  if (!dette) {
+    zone.innerHTML = "<p>Choisissez un crédit pour voir le calcul du solde.</p>";
+    return;
+  }
+
+  const initial = Number(dette.montant || 0);
+  const dejaPaye = Number(dette.montantPaye || 0);
+  const solde = Math.max(0, Number(dette.solde ?? initial-dejaPaye));
+  const monnaie = dette.monnaie || "FC";
+  const nouveauSolde = Math.max(0, solde - (Number.isFinite(somme) && somme > 0 ? somme : 0));
+
+  zone.innerHTML = `
+    <div class="item">
+      <p>Montant initial : <strong>${montant(initial)} ${escapeHTML(monnaie)}</strong></p>
+      <p>Total déjà payé : <strong>${montant(dejaPaye)} ${escapeHTML(monnaie)}</strong></p>
+      <p>Solde avant paiement : <strong>${montant(solde)} ${escapeHTML(monnaie)}</strong></p>
+      <p>Montant remis aujourd'hui : <strong>${montant(somme)} ${escapeHTML(monnaie)}</strong></p>
+      <p>Nouveau solde après paiement : <strong>${montant(nouveauSolde)} ${escapeHTML(monnaie)}</strong></p>
+      <p><strong>${nouveauSolde === 0 ? "Dette entièrement payée — elle sera marquée OK." : "Paiement partiel — le solde restera dû."}</strong></p>
+    </div>
+  `;
+}
+
 function afficherRemboursements() {
+  afficherDossiersPourRemboursement();
+
   const recherche = $("recherche-remboursements")?.value || "";
   const resultat = remboursements.filter(r => operationCorrespondRecherche(r, recherche));
   $("liste-remboursements").innerHTML = resultat.length
     ? resultat.map(r => {
       const client = clients.find(c => c.id === r.clientId);
-
       return `
         <div class="item">
-          <strong>${montant(r.montant)} ${escapeHTML(r.monnaie)}</strong>
+          <strong>${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")}</strong>
           <p>Client : ${escapeHTML(client?.nom || "Client inconnu")}</p>
-          <p>Produit : ${escapeHTML(r.produit || "")}</p>
+          <p>Téléphone : ${escapeHTML(client?.telephone || "Non renseigné")}</p>
+          <p>Crédit : ${escapeHTML(r.produit || "")}</p>
           <small>${dateTexte(r.dateCreation)}</small>
         </div>
       `;
@@ -1292,6 +1403,7 @@ function afficherRemboursements() {
     : "<p>Aucun remboursement ne correspond à votre recherche.</p>";
 
   actualiserDettesRemboursement();
+  afficherApercuRemboursement();
 }
 
 async function enregistrerRemboursement(event) {
@@ -1358,10 +1470,16 @@ async function enregistrerRemboursement(event) {
     });
 
     $("form-remboursement").reset();
+    $("remb-montant").removeAttribute("max");
 
     await chargerDonnees();
 
-    alert("Remboursement enregistré avec succès.");
+    const detteApresPaiement = dettes.find(d => d.id === detteId);
+    const soldeFinal = Number(detteApresPaiement?.solde ?? 0);
+    alert(soldeFinal <= 0
+      ? "Paiement enregistré. Cette dette est entièrement payée : OK."
+      : "Paiement enregistré. Nouveau solde restant : " + montant(soldeFinal) + " " + (detteApresPaiement?.monnaie || ""));
+
 
   } catch (error) {
     console.error(error);
@@ -1551,6 +1669,25 @@ function connecterEvenements() {
   $("recherche-client").addEventListener("input", afficherClients);
   $("recherche-dettes")?.addEventListener("input", afficherDettes);
   $("recherche-remboursements")?.addEventListener("input", afficherRemboursements);
+  $("remb-montant")?.addEventListener("input", afficherApercuRemboursement);
+  $("remb-dette")?.addEventListener("change", afficherApercuRemboursement);
+
+  $("resultats-recherche-remboursement")?.addEventListener("click", event => {
+    const bouton = event.target.closest("[data-choisir-remboursement]");
+    if (!bouton) return;
+    const clientId = bouton.dataset.clientRemboursement;
+    const detteId = bouton.dataset.choisirRemboursement;
+    $("remb-client").value = clientId;
+    actualiserDettesRemboursement();
+    $("remb-dette").value = detteId;
+    const dette = dettes.find(d => d.id === detteId);
+    if (dette) {
+      $("remb-montant").max = String(Math.max(0, Number(dette.solde ?? dette.montant ?? 0)));
+      $("remb-montant").focus();
+    }
+    afficherApercuRemboursement();
+    $("form-remboursement").scrollIntoView({behavior:"smooth", block:"center"});
+  });
   $("recherche-historique")?.addEventListener("input", afficherHistorique);
 
   $("btn-ajouter-dette").addEventListener("click", () => {
