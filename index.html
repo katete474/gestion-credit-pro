@@ -234,7 +234,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
@@ -264,7 +264,7 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=3")
+    navigator.serviceWorker.register("./service-worker.js?v=4")
       .then(() => console.log("GESTION CRÉDIT PRO est prête à être installée."))
       .catch((error) => console.error("Erreur Service Worker :", error));
   });
