@@ -585,6 +585,14 @@ async function chargerCommercants() {
             <p>Fin de l'essai : ${securiser(dateTexte(commerce.finEssai))}</p>
             <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
             <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
+            <p><strong>Temps restant :</strong> ${(() => {
+              const dateFin = etat.abonnementActif ? commerce.finAbonnement : (etat.essai ? commerce.finEssai : commerce.finAbonnement);
+              const fin = dateValeur(dateFin);
+              if (!fin) return "Non défini";
+              const jours = Math.ceil((fin - Date.now()) / 86400000);
+              if (jours <= 0) return "Abonnement expiré";
+              return jours + (jours > 1 ? " jours restants" : " jour restant");
+            })()}</p>
             <p>Dernière activité : ${securiser(dateTexte(commerce.derniereActivite))}</p>
             <div class="actions-abonnement"></div>
             <h4>Demandes d'abonnement</h4>
