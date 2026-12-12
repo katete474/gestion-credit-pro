@@ -214,12 +214,30 @@ function afficherCoordonneesPaiement() {
       ? coordonneesPaiement.airtel
       : "";
 
+  const instructions = operateur === "Orange Money"
+    ? "<h4>Comment payer avec Orange Money ?</h4>" +
+      "<ol><li>Sur votre téléphone Orange, composez <strong>*144#</strong>.</li>" +
+      "<li>Choisissez votre compte en Francs (FC).</li>" +
+      "<li>Choisissez <strong>Je transfère l'argent (1)</strong>, puis <strong>Transfert national (1)</strong>.</li>" +
+      "<li>Saisissez le numéro ci-dessus, vérifiez le nom du bénéficiaire et le montant, puis confirmez avec votre code secret.</li></ol>" +
+      "<p><strong>Autre possibilité :</strong> rendez-vous auprès d'un agent Orange Money, demandez un dépôt sur le numéro indiqué, remettez le montant et attendez le SMS de confirmation.</p>"
+    : "<h4>Comment payer avec Airtel Money ?</h4>" +
+      "<ol><li>Sur votre téléphone Airtel, composez <strong>*501#</strong>.</li>" +
+      "<li>Choisissez la monnaie <strong>FC/CDF</strong>, puis l'option d'envoi/transfert d'argent.</li>" +
+      "<li>Saisissez le numéro ci-dessus et le montant de votre abonnement.</li>" +
+      "<li>Vérifiez le nom du bénéficiaire et le montant, puis confirmez avec votre code secret.</li></ol>" +
+      "<p><strong>Autre possibilité :</strong> rendez-vous auprès d'un agent ou dans un shop Airtel Money, demandez un dépôt (Cash In) sur le numéro indiqué et attendez le SMS de confirmation.</p>";
+
   bloc.innerHTML = numero
-    ? "<strong>Envoyez le paiement à :</strong><p>" +
-      escapeHTML(coordonneesPaiement.beneficiaire) +
-      "</p><p><strong>" + escapeHTML(operateur) + " : " +
-      escapeHTML(numero) + "</strong></p>"
-    : "<p>Choisissez un opérateur pour afficher le numéro de paiement.</p>";
+    ? "<div style='background:#eef7ff;border:1px solid #b8d8f5;border-radius:10px;padding:14px'>" +
+      "<h3>Avant d'envoyer votre demande : effectuez d'abord le paiement</h3>" +
+      "<p>Envoyez exactement le montant de la formule choisie au numéro ci-dessous.</p>" +
+      "<p><strong>Bénéficiaire : " + escapeHTML(coordonneesPaiement.beneficiaire) + "</strong></p>" +
+      "<p style='font-size:20px'><strong>" + escapeHTML(operateur) + " : " + escapeHTML(numero) + "</strong></p>" +
+      instructions +
+      "<p><strong>Important :</strong> vérifiez le nom affiché avant de confirmer. Ne communiquez jamais votre code secret. Après le paiement, gardez le SMS reçu et recopiez son numéro/référence de transaction dans le formulaire ci-dessous. La demande sera activée après vérification par l'administrateur.</p>" +
+      "</div>"
+    : "<p>Choisissez un opérateur pour afficher le numéro et les instructions de paiement.</p>";
 }
 
 /* 4. IDENTIFIANT ET CONNEXION COMMERÇANT */
