@@ -579,10 +579,10 @@ async function chargerCommercants() {
             <p>Identifiant : <strong>${securiser(commerce.identifiant || "En attente de reconnexion")}</strong></p>
             <p>Rappels des accès : <strong>${commerce.identifiantsRappeles ? (Number(commerce.nombreRappelsIdentifiants || 3) + " présentations confirmées") : "Information non disponible pour cet ancien compte"}</strong></p>
             <p>PIN : <strong>non conservé par sécurité</strong></p>
-            <button type="button" class="copy-merchant-access" data-copy-merchant="${securiser(uid)}">Copier la fiche d'assistance</button>
             <small>Toucher pour ouvrir le dossier complet</small>
           </summary>
           <div class="merchant-full-details">
+            <button type="button" class="copy-merchant-access" data-copy-merchant="${securiser(uid)}">Copier la fiche d'assistance</button>
             <p>Statut : <strong>${securiser(statutAffiche)}</strong></p>
             <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
             <p>Fin de l'essai : ${securiser(dateTexte(commerce.finEssai))}</p>
@@ -752,7 +752,7 @@ async function chargerCommercants() {
           "Date de création : " + dateTexte(commerce.dateCreation),
           "Rappels identifiant/PIN : " + (commerce.identifiantsRappeles ? (commerce.nombreRappelsIdentifiants || 3) + " présentations" : "Non confirmé"),
           "Code PIN : non conservé. En cas d'oubli, procéder à une réinitialisation sécurisée après vérification de l'identité."
-        ].join("\\n");
+        ].join("\n");
         try {
           await navigator.clipboard.writeText(fiche);
           alert("Fiche d'assistance copiée. Le PIN n'est pas inclus car il n'est pas conservé.");
