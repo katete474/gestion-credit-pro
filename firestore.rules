@@ -17,26 +17,32 @@ service cloud.firestore {
     }
 
     match /commercants/{uid} {
-      // Un commerçant lit uniquement son propre document.
-      // L'administrateur peut consulter tous les commerces.
       allow get: if estProprietaire(uid) || estAdministrateur();
       allow list: if estAdministrateur();
 
-      // Création d'un nouveau commerce : essai limité à trois jours.
-      // Les champs correspondent exactement à creerCommerce() dans js/main.js.
+      // Les dates proviennent du serveur Firebase, jamais du téléphone.
       allow create: if estProprietaire(uid)
+        && request.resource.data.keys().hasAll([
+          "uid", "identifiant", "nom", "telephone",
+          "identifiantsRappeles", "nombreRappelsIdentifiants",
+          "dateRappelIdentifiants", "dateCreation", "statut",
+          "derniereActivite"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "uid", "identifiant", "nom", "telephone",
+          "identifiantsRappeles", "nombreRappelsIdentifiants",
+          "dateRappelIdentifiants", "dateCreation", "statut",
+          "derniereActivite"
+        ])
         && request.resource.data.uid == uid
-        && request.resource.data.statut == "essai"
         && request.resource.data.identifiant is string
         && request.resource.data.nom is string
         && request.resource.data.telephone is string
-        && request.resource.data.finEssaiTimestamp is timestamp
-        && request.resource.data.finEssaiTimestamp > request.time
-        && request.resource.data.finEssaiTimestamp <= request.time + duration.value(3, "d");
+        && request.resource.data.statut == "essai"
+        && request.resource.data.dateCreation == request.time
+        && request.resource.data.dateRappelIdentifiants == request.time
+        && request.resource.data.derniereActivite == request.time;
 
-      // Le commerçant ne peut modifier que les deux champs mis à jour
-      // par ouvrirCommerce() : identifiant et derniereActivite.
-      // Toutes les modifications d'abonnement restent réservées à l'admin.
       allow update: if estAdministrateur()
         || (
           estProprietaire(uid)
@@ -60,9 +66,6 @@ service cloud.firestore {
 
       match /demandesAbonnement/{documentId} {
         allow read: if estProprietaire(uid) || estAdministrateur();
-
-        // Le commerçant peut uniquement envoyer une nouvelle demande
-        // en attente. Seul l'administrateur peut l'approuver ou la refuser.
         allow create: if estProprietaire(uid)
           && request.resource.data.status == "en_attente"
           && request.resource.data.duree is int
@@ -70,19 +73,15 @@ service cloud.firestore {
           && request.resource.data.operateur in ["Orange Money", "Airtel Money"]
           && request.resource.data.reference is string
           && request.resource.data.dateCreation is timestamp;
-
         allow update, delete: if estAdministrateur();
       }
     }
 
-    // Coordonnées de paiement : lecture pour les utilisateurs connectés,
-    // modification réservée à l'administrateur.
     match /parametres/{documentId} {
       allow read: if estConnecte();
       allow write: if estAdministrateur();
     }
 
-    // Tout chemin non explicitement autorisé est fermé.
     match /{document=**} {
       allow read, write: if false;
     }
