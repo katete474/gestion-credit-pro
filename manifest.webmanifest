@@ -1,9 +1,8 @@
-
 {
   "id": "./",
   "name": "GESTION CRÉDIT PRO",
   "short_name": "Crédit Pro",
-  "description": "Application de gestion des clients, crédits, dettes et remboursements.",
+  "description": "Application de gestion des clients, crédits, dettes et remboursements pour les commerçants.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
@@ -18,5 +17,13 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
 }
