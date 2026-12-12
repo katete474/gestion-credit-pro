@@ -572,18 +572,27 @@ async function chargerCommercants() {
       else if (etat.expire) statutAffiche = "Expiré";
 
       carte.innerHTML = `
-        <h3 class="merchant-title">${securiser(commerce.nom || "Commerce sans nom")}</h3>
-        <p>Téléphone : ${securiser(commerce.telephone || "Non renseigné")}</p>
-        <p>Statut : <strong>${securiser(statutAffiche)}</strong></p>
-        <p>Identifiant commerçant : <strong>${securiser(commerce.identifiant || "En attente de reconnexion")}</strong></p>
-        <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
-        <p>Fin de l'essai : ${securiser(dateTexte(commerce.finEssai))}</p>
-        <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
-        <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
-        <p>Dernière activité : ${securiser(dateTexte(commerce.derniereActivite))}</p>
-        <div class="actions-abonnement"></div>
-        <h4>Demandes d'abonnement</h4>
-        <div class="demandes">Chargement...</div>
+        <details class="merchant-detail">
+          <summary style="cursor:pointer;padding:8px 0">
+            <strong>${securiser(commerce.nom || "Commerce sans nom")}</strong>
+            <p>Téléphone : ${securiser(commerce.telephone || "Non renseigné")}</p>
+            <p>Identifiant : ${securiser(commerce.identifiant || "En attente de reconnexion")}</p>
+            <small>Toucher pour ouvrir le dossier complet</small>
+          </summary>
+          <div class="merchant-full-details">
+            <p>Statut : <strong>${securiser(statutAffiche)}</strong></p>
+            <p>Création : ${securiser(dateTexte(commerce.dateCreation))}</p>
+            <p>Fin de l'essai : ${securiser(dateTexte(commerce.finEssai))}</p>
+            <p>Début abonnement : ${securiser(dateTexte(commerce.debutAbonnement))}</p>
+            <p>Fin abonnement : ${securiser(dateTexte(commerce.finAbonnement))}</p>
+            <p>Dernière activité : ${securiser(dateTexte(commerce.derniereActivite))}</p>
+            <div class="actions-abonnement"></div>
+            <h4>Demandes d'abonnement</h4>
+            <div class="demandes">Chargement...</div>
+            <h4>Historique des clients, dettes et remboursements</h4>
+            <div class="merchant-operations">Ouvrez ce dossier pour charger l'historique.</div>
+          </div>
+        </details>
       `;
 
       /* CASE À COCHER */
@@ -610,6 +619,35 @@ async function chargerCommercants() {
       );
 
       carte.insertBefore(label, carte.firstChild);
+
+      const detail = carte.querySelector(".merchant-detail");
+      detail.addEventListener("toggle", async () => {
+        if (!detail.open || detail.dataset.loaded) return;
+        detail.dataset.loaded = "loading";
+        const zone = carte.querySelector(".merchant-operations");
+        zone.textContent = "Chargement de l'historique...";
+        try {
+          const names = ["clients", "dettes", "remboursements"];
+          const snapshots = await Promise.all(names.map(name =>
+            getDocs(collection(db, "commercants", uid, name))
+          ));
+          const clients = snapshots[0].docs.map(d => ({id:d.id, ...d.data()}));
+          const dettes = snapshots[1].docs.map(d => d.data());
+          const remboursements = snapshots[2].docs.map(d => d.data());
+          const clientName = id => clients.find(x => x.id === id)?.nom || "Client inconnu";
+          const ops = [
+            ...dettes.map(x => ({type:"Dette", ...x})),
+            ...remboursements.map(x => ({type:"Remboursement", ...x}))
+          ].sort((a,b) => dateValeur(b.dateCreation)-dateValeur(a.dateCreation));
+          zone.innerHTML = "<p>Clients : <strong>"+clients.length+"</strong> | Dettes : <strong>"+dettes.length+"</strong> | Remboursements : <strong>"+remboursements.length+"</strong></p>" +
+            "<h4>Clients</h4>" + (clients.length ? clients.map(x => "<div class='item'><strong>"+securiser(x.nom)+"</strong><p>Téléphone : "+securiser(x.telephone||"Non renseigné")+"</p><p>Adresse : "+securiser(x.adresse||"Non renseignée")+"</p><p>Date : "+securiser(dateTexte(x.dateCreation))+"</p></div>").join("") : "<p>Aucun client.</p>") +
+            "<h4>Opérations</h4>" + (ops.length ? ops.map(x => "<div class='item'><strong>"+securiser(x.type)+" : "+securiser(x.produit||"Produit")+"</strong><p>Client : "+securiser(clientName(x.clientId))+"</p><p>Montant : "+securiser(x.montant||0)+" "+securiser(x.monnaie||"FC")+"</p><p>Solde : "+securiser(x.solde??"—")+"</p><p>Date : "+securiser(dateTexte(x.dateCreation))+"</p></div>").join("") : "<p>Aucune opération.</p>");
+          detail.dataset.loaded = "yes";
+        } catch (err) {
+          zone.textContent = "Erreur de chargement : " + expliquerErreur(err);
+          detail.dataset.loaded = "";
+        }
+      });
 
       const zoneActions = carte.querySelector(".actions-abonnement");
 
