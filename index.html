@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#123c69">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Crédit Pro">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>GESTION CRÉDIT PRO</title>
   <link rel="stylesheet" href="css/style.css">
@@ -16,6 +18,14 @@
 </header>
 
 <main>
+
+  <section id="app-install-update" aria-label="Installation et mises à jour">
+    <button id="btn-install-app" type="button">Installer / Ajouter à l’écran d’accueil</button>
+    <p id="app-update-notice" role="status" hidden>
+      Une nouvelle version est prête.
+      <button id="btn-reload-update" type="button">Actualiser l’application</button>
+    </p>
+  </section>
 
   <section id="view-auth" hidden>
     <h2 id="auth-title">Bienvenue</h2>
@@ -248,7 +258,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
@@ -278,7 +288,7 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=8")
+    navigator.serviceWorker.register("./service-worker.js?v=10")
       .then(() => console.log("GESTION CRÉDIT PRO est prête à être installée."))
       .catch((error) => console.error("Erreur Service Worker :", error));
   });
