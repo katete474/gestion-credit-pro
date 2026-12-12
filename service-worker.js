@@ -1,5 +1,5 @@
 /* GESTION CRÉDIT PRO — cache versionné et mise à jour contrôlée */
-const CACHE_NAME = "gestion-credit-pro-v14";
+const CACHE_NAME = "gestion-credit-pro-v15";
 const CACHE_PREFIX = "gestion-credit-pro-";
 
 const APP_FILES = [
@@ -7,7 +7,7 @@ const APP_FILES = [
   "./index.html",
   "./manifest.webmanifest",
   "./css/style.css",
-  "./js/main.js",
+  "./js/main.js?v=15",
   "./icons/icon.svg"
 ];
 
