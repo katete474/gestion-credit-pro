@@ -1714,7 +1714,7 @@ function installerGestionPWA() {
     }
   });
 
-  navigator.serviceWorker.register("./service-worker.js?v=10", {
+  navigator.serviceWorker.register("./service-worker.js?v=12", {
     updateViaCache: "none"
   }).then(registration => {
     enregistrementApplication = registration;
