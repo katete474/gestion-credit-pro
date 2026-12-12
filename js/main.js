@@ -1637,7 +1637,6 @@ function afficherAvisMiseAJour() {
   const avis = $("app-update-notice");
   if (!avis) return;
   avis.hidden = false;
-  avis.textContent = "Une nouvelle version de GESTION CRÉDIT PRO est prête. Appuyez sur « Actualiser » pour l'utiliser.";
 }
 
 function afficherConseilsInstallation() {
@@ -1705,8 +1704,14 @@ function installerGestionPWA() {
     return;
   }
 
+  let premierControleurInstalle = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (miseAJourDisponible) afficherAvisMiseAJour();
+    if (premierControleurInstalle) {
+      miseAJourDisponible = true;
+      afficherAvisMiseAJour();
+    } else {
+      premierControleurInstalle = true;
+    }
   });
 
   navigator.serviceWorker.register("./service-worker.js?v=10", {
