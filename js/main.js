@@ -1,3 +1,4 @@
+
 /* =========================================================
    GESTION CRÉDIT PRO
    Version : restauration de session et identifiant commerçant
@@ -13,6 +14,8 @@ import {
   linkWithCredential,
   setPersistence,
   browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -370,31 +373,6 @@ async function creerCompteCommercant(event) {
 
     await ouvrirCommerce(identifiant);
 
-  } catch (error) {in-use"
-        ) {
-          if (ancienCompteAnonyme) throw error;
-          continue;
-        }
-
-        throw error;
-      }
-    }
-
-    if (!resultat) {
-      throw new Error("Impossible de générer un identifiant disponible.");
-    }
-
-    uid = resultat.user.uid;
-    identifiantCompte = identifiant;
-
-    alert(
-      "Votre compte est créé.\n\nVotre identifiant est : " +
-      identifiant +
-      "\n\nGardez cet identifiant précieusement."
-    );
-
-    await ouvrirCommerce(identifiant);
-
   } catch (error) {
     message("auth-message", messageErreurAuth(error), true);
 
@@ -483,16 +461,6 @@ async function deconnecterCommerce() {
 
 /* 5. VÉRIFICATION AUTOMATIQUE DE L'ABONNEMENT */
 
-function convertirDateAbonnement(valeur) {
-  if (!valeur) return null;
-  const date = typeof valeur.toDate === "function"
-    ? valeur.toDate()
-    : valeur instanceof Date ? valeur : new Date(valeur);
-  return date instanceof Date && !Number.isNaN(date.getTime())
-    ? date
-    : null;
-}
-
 function dateFinAbonnement() {
   if (!commerce) return null;
 
@@ -505,7 +473,10 @@ function dateFinAbonnement() {
     valeur = commerce.finAbonnementTimestamp || commerce.finAbonnement ||
       commerce.finEssaiTimestamp || commerce.finEssai;
   }
-  return convertirDateAbonnement(valeur);
+
+  if (!valeur) return null;
+  const date = typeof valeur.toDate === "function" ? valeur.toDate() : new Date(valeur);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function abonnementDoitEtreBloque() {
@@ -712,7 +683,31 @@ async function creerCommerce(event) {
 
   uid = utilisateur.uid;
 
-  const nom = $("nom").value.trim();  telephone,
+  const nom = $("nom").value.trim();
+  const telephone = $("telephone").value.trim();
+
+  if (!nom || !telephone) {
+    alert("Veuillez renseigner le nom et le téléphone.");
+    return;
+  }
+
+  try {
+    const maintenant = new Date();
+
+    const debutEssai = maintenant.toISOString();
+
+    const finEssaiDate = new Date(
+      maintenant.getTime() + 3 * 24 * 60 * 60 * 1000
+    );
+    const finEssai = finEssaiDate.toISOString();
+
+    abonnementBloque = false;
+
+    commerce = {
+      uid,
+      identifiant: identifiantCompte || "",
+      nom,
+      telephone,
       dateCreation: serverTimestamp(),
       statut: "essai",
       debutEssai,
@@ -1049,7 +1044,7 @@ function afficherDettes() {
           <p>Montant initial : ${montant(d.montant)} ${escapeHTML(d.monnaie)}</p>
           <p>Déjà payé : ${montant(d.montantPaye || 0)} ${escapeHTML(d.monnaie)}</p>
           <p>Solde restant : <strong>${montant(solde)} ${escapeHTML(d.monnaie)}</strong></p>
-          <p>Statut :{solde <= 0 ? "Payée" : "En cours"}</p>
+          <p>Statut : ${solde <= 0 ? "Payée" : "En cours"}</p>
           <small>${dateTexte(d.dateCreation)}</small>
         </div>
       `;
@@ -1364,12 +1359,38 @@ function connecterEvenements() {
   chargerNavigation();
 }
 
+
+/* Aide de compatibilité pour les navigateurs intégrés Meta */
+function afficherConseilNavigateurIntegre() {
+  const ua = navigator.userAgent || "";
+  const facebook = /FBAN|FBAV|Instagram/i.test(ua);
+  if (!facebook || document.getElementById("conseil-navigateur-integre")) return;
+  const avis = document.createElement("aside");
+  avis.id = "conseil-navigateur-integre";
+  avis.style.cssText = "margin:10px;padding:12px;border-radius:8px;background:#fff4d6;color:#5b4300;font:14px Arial,sans-serif;line-height:1.45";
+  avis.textContent = "Vous utilisez le navigateur intégré de Facebook/Instagram. L'application peut fonctionner ici avec Internet. Pour une meilleure conservation de session et l'installation, ouvrez le menu ⋮ puis choisissez « Ouvrir dans un navigateur externe » (Chrome).";
+  document.body.insertBefore(avis, document.body.firstChild);
+}
+
 /* 17. DÉMARRAGE ET RESTAURATION DE SESSION */
 
 async function demarrerApplication() {
   try {
-    await setPersistence(auth, browserLocalPersistence);
+    // Certains navigateurs intégrés (Facebook/Instagram) bloquent parfois
+    // le stockage local. On tente plusieurs persistances sans empêcher le démarrage.
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+    } catch (localError) {
+      console.warn("Persistance locale indisponible, essai session :", localError);
+      try {
+        await setPersistence(auth, browserSessionPersistence);
+      } catch (sessionError) {
+        console.warn("Persistance de session indisponible, mode mémoire :", sessionError);
+        await setPersistence(auth, inMemoryPersistence);
+      }
+    }
 
+    afficherConseilNavigateurIntegre();
     connecterEvenements();
 
     // Attendre que Firebase confirme l'état réel de la session.
