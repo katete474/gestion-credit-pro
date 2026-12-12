@@ -1,4 +1,6 @@
-const CACHE_NAME = "gestion-credit-pro-v9";
+/* GESTION CRÉDIT PRO — cache versionné et mise à jour contrôlée */
+const CACHE_NAME = "gestion-credit-pro-v10";
+const CACHE_PREFIX = "gestion-credit-pro-";
 
 const APP_FILES = [
   "./",
@@ -11,13 +13,10 @@ const APP_FILES = [
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async cache => {
-      await Promise.allSettled(
-        APP_FILES.map(file => cache.add(file))
-      );
-    })
+    caches.open(CACHE_NAME).then(cache =>
+      Promise.allSettled(APP_FILES.map(file => cache.add(file)))
+    )
   );
-
   self.skipWaiting();
 });
 
@@ -26,61 +25,73 @@ self.addEventListener("activate", event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key !== CACHE_NAME)
+          .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map(key => caches.delete(key))
       )
     )
   );
-
   self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-  const url = new URL(request.url);
+  if (request.method !== "GET") return;
 
-  if (
-    request.method !== "GET" ||
-    url.origin !== self.location.origin
-  ) {
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put("./index.html", response.clone());
+        }
+        return response;
+      } catch (error) {
+        return (await caches.match(request)) ||
+          (await caches.match("./index.html")) ||
+          Response.error();
+      }
+    })());
     return;
   }
 
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
+  const chemin = url.pathname;
+  const fichierApplication = /\.(html|js|css|webmanifest|svg)$/i.test(chemin);
 
-            caches.open(CACHE_NAME).then(cache =>
-              cache.put("./index.html", copy)
-            );
+  if (fichierApplication) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
+          if (url.search) {
+            await cache.put(chemin, response.clone());
           }
-
-          return response;
-        })
-        .catch(async () =>
-          (await caches.match("./index.html")) || Response.error()
-        )
-    );
-
+        }
+        return response;
+      } catch (error) {
+        return (await caches.match(request)) ||
+          (await caches.match(chemin)) ||
+          (await caches.match(request, { ignoreSearch: true })) ||
+          Response.error();
+      }
+    })());
     return;
   }
 
   event.respondWith(
     caches.match(request).then(async cached => {
       if (cached) return cached;
-
       try {
         const response = await fetch(request);
-
-        if (response.ok) {
-          const copy = response.clone();
+        if (response && response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put(request, copy);
+          await cache.put(request, response.clone());
         }
-
         return response;
       } catch (error) {
         return Response.error();
