@@ -87,6 +87,38 @@ function afficherVue(id) {
   });
 }
 
+function normaliserRecherche(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function texteRechercheClient(client) {
+  if (!client) return "";
+  return Object.values(client)
+    .filter(value => value !== null && value !== undefined && typeof value !== "object")
+    .join(" ");
+}
+
+function operationCorrespondRecherche(operation, terme) {
+  const client = clients.find(c => c.id === operation.clientId);
+  const contenu = [
+    texteRechercheClient(client),
+    operation.produit,
+    operation.nom,
+    operation.motif,
+    operation.type,
+    operation.montant,
+    operation.monnaie,
+    operation.solde,
+    operation.statut,
+    dateTexte(operation.dateCreation || operation.date)
+  ].join(" ");
+  return normaliserRecherche(contenu).includes(normaliserRecherche(terme));
+}
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -940,11 +972,12 @@ async function chargerDonnees() {
 /* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
-  const recherche = ($("recherche-client")?.value || "").toLowerCase();
+  const recherche = normaliserRecherche($("recherche-client")?.value || "");
 
   const resultat = clients.filter(client =>
-    (client.nom || "").toLowerCase().includes(recherche) ||
-    (client.telephone || "").toLowerCase().includes(recherche)
+    normaliserRecherche(texteRechercheClient(client)).includes(recherche) ||
+    dettes.some(d => d.clientId === client.id && operationCorrespondRecherche(d, recherche)) ||
+    remboursements.some(r => r.clientId === client.id && operationCorrespondRecherche(r, recherche))
   );
 
   $("liste-clients").innerHTML = resultat.length
@@ -1054,8 +1087,10 @@ function remplirSelectClients() {
 /* 12. GESTION DES DETTES */
 
 function afficherDettes() {
-  $("liste-dettes").innerHTML = dettes.length
-    ? dettes.map(d => {
+  const recherche = $("recherche-dettes")?.value || "";
+  const resultat = dettes.filter(d => operationCorrespondRecherche(d, recherche));
+  $("liste-dettes").innerHTML = resultat.length
+    ? resultat.map(d => {
       const client = clients.find(c => c.id === d.clientId);
       const solde = Number(d.solde ?? d.montant ?? 0);
 
@@ -1072,7 +1107,7 @@ function afficherDettes() {
         </div>
       `;
     }).join("")
-    : "<p>Aucune dette enregistrée.</p>";
+    : "<p>Aucune dette ne correspond à votre recherche.</p>";
 
   remplirSelectClients();
 }
@@ -1151,8 +1186,10 @@ function actualiserDettesRemboursement() {
 }
 
 function afficherRemboursements() {
-  $("liste-remboursements").innerHTML = remboursements.length
-    ? remboursements.map(r => {
+  const recherche = $("recherche-remboursements")?.value || "";
+  const resultat = remboursements.filter(r => operationCorrespondRecherche(r, recherche));
+  $("liste-remboursements").innerHTML = resultat.length
+    ? resultat.map(r => {
       const client = clients.find(c => c.id === r.clientId);
 
       return `
@@ -1164,7 +1201,7 @@ function afficherRemboursements() {
         </div>
       `;
     }).join("")
-    : "<p>Aucun remboursement enregistré.</p>";
+    : "<p>Aucun remboursement ne correspond à votre recherche.</p>";
 
   actualiserDettesRemboursement();
 }
@@ -1299,9 +1336,11 @@ function afficherHistorique() {
   const zone = $("liste-historique");
   if (!zone) return;
   const periode = obtenirPeriodeHistorique();
+  const recherche = $("recherche-historique")?.value || "";
   const operations = operationsHistorique().filter(o => {
     const date = dateValeur(o.date);
-    return date >= periode.debut && date < periode.fin;
+    return date >= periode.debut && date < periode.fin &&
+      operationCorrespondRecherche(o, recherche);
   });
   const totaux = {};
   operations.forEach(o => {
@@ -1422,6 +1461,9 @@ function connecterEvenements() {
   $("form-client").addEventListener("submit", ajouterClient);
 
   $("recherche-client").addEventListener("input", afficherClients);
+  $("recherche-dettes")?.addEventListener("input", afficherDettes);
+  $("recherche-remboursements")?.addEventListener("input", afficherRemboursements);
+  $("recherche-historique")?.addEventListener("input", afficherHistorique);
 
   $("btn-ajouter-dette").addEventListener("click", () => {
     if (!clients.length) {
