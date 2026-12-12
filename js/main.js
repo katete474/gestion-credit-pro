@@ -1626,6 +1626,136 @@ function afficherConseilNavigateurIntegre() {
   document.body.insertBefore(avis, document.body.firstChild);
 }
 
+
+/* 18. INSTALLATION ET MISES À JOUR AUTOMATIQUES */
+
+let invitationInstallation = null;
+let enregistrementApplication = null;
+let miseAJourDisponible = false;
+
+function afficherAvisMiseAJour() {
+  const avis = $("app-update-notice");
+  if (!avis) return;
+  avis.hidden = false;
+  avis.textContent = "Une nouvelle version de GESTION CRÉDIT PRO est prête. Appuyez sur « Actualiser » pour l'utiliser.";
+}
+
+function afficherConseilsInstallation() {
+  const ua = navigator.userAgent || "";
+  let texte = "Ce navigateur ne propose pas l'installation automatique. Vous pouvez continuer à utiliser l'application directement dans ce navigateur.";
+
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    texte = "Pour installer l'application sur iPhone/iPad : ouvrez le menu Partager de Safari, puis choisissez « Sur l'écran d'accueil ». Si vous utilisez un autre navigateur, ouvrez le lien dans Safari.";
+  } else if (/Firefox/i.test(ua)) {
+    texte = "Dans Firefox, ouvrez le menu ⋮ puis choisissez « Installer » ou « Ajouter à l'écran d'accueil » si cette option est proposée. Sinon, vous pouvez utiliser l'application directement dans Firefox.";
+  } else if (/Edg/i.test(ua)) {
+    texte = "Dans Edge, ouvrez le menu ⋯ puis choisissez « Applications » et « Installer ce site comme une application », si l'option est disponible.";
+  } else if (/Chrome|CriOS/i.test(ua)) {
+    texte = "Dans Chrome, ouvrez le menu ⋮ puis choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+  } else if (/Safari/i.test(ua)) {
+    texte = "Dans Safari, ouvrez le menu de partage puis choisissez « Ajouter à l'écran d'accueil », si cette option est disponible.";
+  }
+
+  alert(texte);
+}
+
+async function proposerInstallationApplication() {
+  if (invitationInstallation) {
+    try {
+      await invitationInstallation.prompt();
+      const choix = await invitationInstallation.userChoice;
+      if (choix && choix.outcome === "accepted") {
+        const bouton = $("btn-install-app");
+        if (bouton) bouton.textContent = "Application installée";
+      }
+    } catch (error) {
+      console.warn("Installation non terminée :", error);
+      afficherConseilsInstallation();
+    } finally {
+      invitationInstallation = null;
+    }
+    return;
+  }
+
+  afficherConseilsInstallation();
+}
+
+function installerGestionPWA() {
+  const boutonInstaller = $("btn-install-app");
+  const boutonActualiser = $("btn-reload-update");
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    invitationInstallation = event;
+    if (boutonInstaller) boutonInstaller.textContent = "Installer l'application";
+  });
+
+  window.addEventListener("appinstalled", () => {
+    if (boutonInstaller) boutonInstaller.textContent = "Application installée";
+    invitationInstallation = null;
+  });
+
+  boutonInstaller?.addEventListener("click", proposerInstallationApplication);
+  boutonActualiser?.addEventListener("click", () => {
+    window.location.reload();
+  });
+
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+    if (boutonActualiser) boutonActualiser.hidden = true;
+    return;
+  }
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (miseAJourDisponible) afficherAvisMiseAJour();
+  });
+
+  navigator.serviceWorker.register("./service-worker.js?v=10", {
+    updateViaCache: "none"
+  }).then(registration => {
+    enregistrementApplication = registration;
+
+    registration.addEventListener("updatefound", () => {
+      const nouveauWorker = registration.installing;
+      if (!nouveauWorker) return;
+
+      nouveauWorker.addEventListener("statechange", () => {
+        if (
+          nouveauWorker.state === "installed" &&
+          navigator.serviceWorker.controller
+        ) {
+          miseAJourDisponible = true;
+          afficherAvisMiseAJour();
+        }
+      });
+    });
+
+    if (registration.waiting && navigator.serviceWorker.controller) {
+      miseAJourDisponible = true;
+      afficherAvisMiseAJour();
+    }
+
+    registration.update().catch(error =>
+      console.warn("Vérification de mise à jour différée :", error)
+    );
+  }).catch(error => {
+    console.warn("Installation hors ligne indisponible dans ce navigateur :", error);
+  });
+
+  window.addEventListener("focus", () => {
+    enregistrementApplication?.update().catch(() => {});
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      enregistrementApplication?.update().catch(() => {});
+    }
+  });
+
+  window.setInterval(() => {
+    enregistrementApplication?.update().catch(() => {});
+  }, 60 * 60 * 1000);
+}
+
 /* 17. DÉMARRAGE ET RESTAURATION DE SESSION */
 
 async function demarrerApplication() {
@@ -1645,6 +1775,7 @@ async function demarrerApplication() {
     }
 
     afficherConseilNavigateurIntegre();
+    installerGestionPWA();
     connecterEvenements();
 
     // Attendre que Firebase confirme l'état réel de la session.
