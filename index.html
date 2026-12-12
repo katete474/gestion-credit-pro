@@ -97,6 +97,7 @@
       <button data-view="clients">👥 Clients</button>
       <button data-view="dettes">💳 Dettes</button>
       <button data-view="remboursements">💵 Rembourser</button>
+      <button data-view="ventes">🛒 Ventes</button>
       <button data-view="historique">📋 Historique</button>
       <button data-view="abonnement">⭐ Abonnement</button>
     </nav>
@@ -190,6 +191,32 @@
       <div id="liste-remboursements"></div>
     </section>
 
+    <section id="panel-ventes" hidden>
+      <h2>Ventes au comptant</h2>
+      <p>Enregistrez les achats payés directement, sans créer de dette.</p>
+      <button id="btn-nouvelle-vente" type="button">+ Enregistrer une vente</button>
+      <form id="form-vente" hidden>
+        <h3>Client</h3>
+        <label>Nom du client</label><input id="vente-client-nom" required placeholder="Nom du client">
+        <label>Téléphone (facultatif)</label><input id="vente-client-telephone" type="tel" placeholder="Téléphone">
+        <h3>Produits achetés</h3>
+        <div id="vente-lignes"><div class="vente-ligne">
+          <input class="vente-produit" required placeholder="Nom du produit">
+          <input class="vente-quantite" type="number" min="1" step="1" value="1" required placeholder="Quantité">
+          <input class="vente-prix" type="number" min="0.01" step="0.01" required placeholder="Prix unitaire">
+        </div></div>
+        <button id="btn-ajouter-ligne-vente" type="button">+ Ajouter un produit</button>
+        <label>Monnaie</label><select id="vente-monnaie"><option value="FC">FC</option><option value="USD">USD</option></select>
+        <p id="vente-total-apercu"><strong>Total : 0</strong></p>
+        <button type="submit">Enregistrer la vente</button><button id="btn-annuler-vente" type="button">Annuler</button>
+      </form>
+      <h3>Rapport des ventes</h3>
+      <label>Période</label><select id="ventes-periode"><option value="jour">Journalière</option><option value="semaine">Hebdomadaire</option><option value="mois">Mensuelle</option><option value="annee">Annuelle</option></select>
+      <label>Date de référence</label><input id="ventes-date" type="date">
+      <button id="btn-imprimer-ventes" type="button">Imprimer / Enregistrer en PDF</button>
+      <div id="rapport-ventes"></div>
+    </section>
+
     <section id="panel-historique" hidden>
       <h2>Historique et inventaires</h2>
       <input id="recherche-historique" type="search" placeholder="Rechercher dans l’historique : client, téléphone, produit, motif...">
@@ -263,7 +290,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=14"></script>
+<script type="module" src="js/main.js?v=15"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
