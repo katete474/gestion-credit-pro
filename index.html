@@ -173,7 +173,17 @@
     </section>
 
     <section id="panel-historique" hidden>
-      <h2>Historique général</h2>
+      <h2>Historique et inventaires</h2>
+      <label for="historique-periode">Période de l'inventaire</label>
+      <select id="historique-periode">
+        <option value="jour">Journalier</option>
+        <option value="semaine">Hebdomadaire (semaine)</option>
+        <option value="mois">Mensuel</option>
+        <option value="annee">Annuel</option>
+      </select>
+      <label for="historique-date">Choisir une date de référence</label>
+      <input id="historique-date" type="date">
+      <button id="btn-imprimer-inventaire" type="button">Imprimer l'inventaire</button>
       <div id="liste-historique"></div>
     </section>
 
@@ -234,7 +244,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
@@ -264,7 +274,7 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=6")
+    navigator.serviceWorker.register("./service-worker.js?v=7")
       .then(() => console.log("GESTION CRÉDIT PRO est prête à être installée."))
       .catch((error) => console.error("Erreur Service Worker :", error));
   });
