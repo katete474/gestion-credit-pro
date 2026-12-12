@@ -13,11 +13,6 @@
 <header>
   <h1>GESTION CRÉDIT PRO</h1>
   <p>Crédit · Dettes · Remboursements · RDC</p>
-  <button type="button"
-    onclick="window.location.href='admin.html'"
-    style="position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;opacity:0.25;">
-    P
-  </button>
 </header>
 
 <main>
@@ -240,6 +235,31 @@
 
 <!-- Nouvelle version forcée de main.js -->
 <script type="module" src="js/main.js?v=3"></script>
+
+<script>
+/* Accès discret administrateur : 5 appuis rapides n'importe où */
+(() => {
+  let nombreAppuis = 0;
+  let dernierAppui = 0;
+  const delaiMax = 3000;
+
+  document.addEventListener("click", () => {
+    const maintenant = Date.now();
+
+    if (maintenant - dernierAppui > delaiMax) {
+      nombreAppuis = 0;
+    }
+
+    dernierAppui = maintenant;
+    nombreAppuis++;
+
+    if (nombreAppuis >= 5) {
+      nombreAppuis = 0;
+      window.location.href = "./admin.html";
+    }
+  }, true);
+})();
+</script>
 
 <script>
 if ("serviceWorker" in navigator) {
