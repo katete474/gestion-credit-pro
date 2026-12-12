@@ -114,6 +114,7 @@
 
     <section id="panel-clients" hidden>
       <h2>Clients</h2>
+      <p>Recherchez par nom, téléphone, adresse ou produit déjà acheté.</p>
       <button id="btn-nouveau-client">+ Nouveau client</button>
       <input id="recherche-client" type="search" placeholder="Rechercher un client...">
       <form id="form-client" hidden>
@@ -129,6 +130,7 @@
 
     <section id="panel-dettes" hidden>
       <h2>Produits à crédit</h2>
+      <input id="recherche-dettes" type="search" placeholder="Rechercher : client, téléphone, produit, motif, montant...">
       <button id="btn-ajouter-dette">+ Ajouter produit</button>
       <form id="form-dette" hidden>
         <h3>Nouvelle dette</h3>
@@ -169,11 +171,13 @@
         <button type="submit">Confirmer le remboursement</button>
       </form>
       <h3>Historique des remboursements</h3>
+      <input id="recherche-remboursements" type="search" placeholder="Rechercher : client, téléphone, produit, montant...">
       <div id="liste-remboursements"></div>
     </section>
 
     <section id="panel-historique" hidden>
       <h2>Historique et inventaires</h2>
+      <input id="recherche-historique" type="search" placeholder="Rechercher dans l’historique : client, téléphone, produit, motif...">
       <label for="historique-periode">Période de l'inventaire</label>
       <select id="historique-periode">
         <option value="jour">Journalier</option>
@@ -244,7 +248,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=7"></script>
+<script type="module" src="js/main.js?v=8"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
@@ -274,7 +278,7 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=7")
+    navigator.serviceWorker.register("./service-worker.js?v=8")
       .then(() => console.log("GESTION CRÉDIT PRO est prête à être installée."))
       .catch((error) => console.error("Erreur Service Worker :", error));
   });
