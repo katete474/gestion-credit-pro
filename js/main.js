@@ -207,6 +207,9 @@ function afficherCoordonneesPaiement() {
   }
 
   const operateur = select.value;
+  const tarifsAbonnement = { "2": 200, "7": 700, "15": 1500, "30": 3000, "60": 6000 };
+  const dureeChoisie = $("abonnement-duree")?.value || "2";
+  const montantChoisi = tarifsAbonnement[dureeChoisie] || 200;
 
   const numero = operateur === "Orange Money"
     ? coordonneesPaiement.orange
@@ -231,7 +234,7 @@ function afficherCoordonneesPaiement() {
   bloc.innerHTML = numero
     ? "<div style='background:#eef7ff;border:1px solid #b8d8f5;border-radius:10px;padding:14px'>" +
       "<h3>Avant d'envoyer votre demande : effectuez d'abord le paiement</h3>" +
-      "<p>Envoyez exactement le montant de la formule choisie au numéro ci-dessous.</p>" +
+      "<p>Envoyez exactement <strong>" + montant(montantChoisi) + " FC</strong> pour la formule de <strong>" + dureeChoisie + " jours</strong>.</p>" +
       "<p><strong>Bénéficiaire : " + escapeHTML(coordonneesPaiement.beneficiaire) + "</strong></p>" +
       "<p style='font-size:20px'><strong>" + escapeHTML(operateur) + " : " + escapeHTML(numero) + "</strong></p>" +
       instructions +
