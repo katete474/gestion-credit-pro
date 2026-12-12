@@ -5,6 +5,7 @@
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { initialiserVentes, afficherRapportVentes } from "./ventes.js";
 
 import {
   getAuth,
@@ -913,6 +914,7 @@ function ouvrirPage(cible) {
   if (cible === "clients") afficherClients();
   if (cible === "dettes") afficherDettes();
   if (cible === "remboursements") afficherRemboursements();
+  if (cible === "ventes") afficherRapportVentes();
   if (cible === "historique") afficherHistorique();
 
   if (cible === "abonnement") {
@@ -971,6 +973,7 @@ async function chargerDonnees() {
     afficherClients();
     afficherDettes();
     afficherRemboursements();
+    await initialiserVentes(uid);
     afficherHistorique();
     actualiserTableau();
 
@@ -1693,6 +1696,7 @@ function connecterEvenements() {
     $("form-remboursement").scrollIntoView({behavior:"smooth", block:"center"});
   });
   $("recherche-historique")?.addEventListener("input", afficherHistorique);
+  $("btn-nouvelle-vente")?.addEventListener("click", () => { $("form-vente").hidden = !$("form-vente").hidden; });
 
   $("btn-ajouter-dette").addEventListener("click", () => {
     if (!clients.length) {
@@ -1855,7 +1859,7 @@ function installerGestionPWA() {
     }
   });
 
-  navigator.serviceWorker.register("./service-worker.js?v=12", {
+  navigator.serviceWorker.register("./service-worker.js?v=15", {
     updateViaCache: "none"
   }).then(registration => {
     enregistrementApplication = registration;
