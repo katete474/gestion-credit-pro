@@ -243,6 +243,9 @@ function afficherCoordonneesPaiement() {
     : "<p>Choisissez un opérateur pour afficher le numéro et les instructions de paiement.</p>";
 }
 
+$("abonnement-operateur")?.addEventListener("change", afficherCoordonneesPaiement);
+$("abonnement-duree")?.addEventListener("change", afficherCoordonneesPaiement);
+
 /* 4. IDENTIFIANT ET CONNEXION COMMERÇANT */
 
 const DOMAINE_CONNEXION = "login.gestioncreditpro.app";
