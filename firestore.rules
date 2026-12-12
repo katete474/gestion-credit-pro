@@ -48,7 +48,7 @@ service cloud.firestore {
       allow list: if estAdministrateur();
 
       // Création du commerce : les dates doivent provenir de l'heure Firebase.
-      allow create: if estProprietaire(uid) && abonnementValide(uid)
+      allow create: if estProprietaire(uid)
         && request.resource.data.keys().hasAll([
           "uid", "identifiant", "nom", "telephone",
           "identifiantsRappeles", "nombreRappelsIdentifiants",
