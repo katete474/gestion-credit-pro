@@ -269,3 +269,5 @@ nav button.active {
     padding: 11px 13px;
   }
   }
+
+.vente-ligne{display:grid;grid-template-columns:minmax(0,2fr) minmax(70px,.8fr) minmax(100px,1fr);gap:6px;margin:8px 0}.vente-ligne input{min-width:0;margin-bottom:4px}#vente-total-apercu{background:#e8f8ee;padding:12px;border-radius:8px;margin:10px 0}@media(max-width:480px){.vente-ligne{grid-template-columns:1fr 1fr}.vente-ligne .vente-produit{grid-column:1/-1}}
