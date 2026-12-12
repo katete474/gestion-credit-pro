@@ -576,7 +576,10 @@ async function chargerCommercants() {
           <summary style="cursor:pointer;padding:8px 0">
             <strong>${securiser(commerce.nom || "Commerce sans nom")}</strong>
             <p>Téléphone : ${securiser(commerce.telephone || "Non renseigné")}</p>
-            <p>Identifiant : ${securiser(commerce.identifiant || "En attente de reconnexion")}</p>
+            <p>Identifiant : <strong>${securiser(commerce.identifiant || "En attente de reconnexion")}</strong></p>
+            <p>Rappels des accès : <strong>${commerce.identifiantsRappeles ? (Number(commerce.nombreRappelsIdentifiants || 3) + " présentations confirmées") : "Information non disponible pour cet ancien compte"}</strong></p>
+            <p>PIN : <strong>non conservé par sécurité</strong></p>
+            <button type="button" class="copy-merchant-access" data-copy-merchant="${securiser(uid)}">Copier la fiche d'assistance</button>
             <small>Toucher pour ouvrir le dossier complet</small>
           </summary>
           <div class="merchant-full-details">
@@ -736,6 +739,27 @@ async function chargerCommercants() {
         console.error(error);
         zoneDemandes.textContent = "Erreur de lecture : " + error.message;
       }
+
+      const copyAccessButton = carte.querySelector(".copy-merchant-access");
+      copyAccessButton?.addEventListener("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const fiche = [
+          "GESTION CRÉDIT PRO — FICHE D'ASSISTANCE",
+          "Commerce : " + (commerce.nom || "Non renseigné"),
+          "Téléphone : " + (commerce.telephone || "Non renseigné"),
+          "Identifiant GCP : " + (commerce.identifiant || "Non enregistré"),
+          "Date de création : " + dateTexte(commerce.dateCreation),
+          "Rappels identifiant/PIN : " + (commerce.identifiantsRappeles ? (commerce.nombreRappelsIdentifiants || 3) + " présentations" : "Non confirmé"),
+          "Code PIN : non conservé. En cas d'oubli, procéder à une réinitialisation sécurisée après vérification de l'identité."
+        ].join("\\n");
+        try {
+          await navigator.clipboard.writeText(fiche);
+          alert("Fiche d'assistance copiée. Le PIN n'est pas inclus car il n'est pas conservé.");
+        } catch (error) {
+          alert("Copie automatique indisponible sur ce navigateur. Ouvrez le dossier et recopiez l'identifiant GCP.");
+        }
+      });
 
       merchantsCache.push({ uid, commerce, element: carte });
     }
