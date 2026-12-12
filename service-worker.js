@@ -1,4 +1,4 @@
-const CACHE_NAME = "gestion-credit-pro-v2";
+const CACHE_NAME = "gestion-credit-pro-v3";
 
 const APP_FILES = [
   "./",
