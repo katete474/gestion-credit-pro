@@ -17,21 +17,26 @@ service cloud.firestore {
     }
 
     match /commercants/{uid} {
-      // Un commerçant ne lit que son propre commerce.
-      // L'administrateur autorisé peut consulter tous les commerces.
-      allow read: if estProprietaire(uid) || estAdministrateur();
+      // Un commerçant lit uniquement son propre document.
+      // L'administrateur peut consulter tous les commerces.
+      allow get: if estProprietaire(uid) || estAdministrateur();
+      allow list: if estAdministrateur();
 
-      // Création initiale limitée à un essai gratuit de trois jours maximum.
+      // Création d'un nouveau commerce : essai limité à trois jours.
+      // Les champs correspondent exactement à creerCommerce() dans js/main.js.
       allow create: if estProprietaire(uid)
         && request.resource.data.uid == uid
         && request.resource.data.statut == "essai"
         && request.resource.data.identifiant is string
+        && request.resource.data.nom is string
+        && request.resource.data.telephone is string
         && request.resource.data.finEssaiTimestamp is timestamp
         && request.resource.data.finEssaiTimestamp > request.time
         && request.resource.data.finEssaiTimestamp <= request.time + duration.value(3, "d");
 
-      // Le commerçant ne peut modifier que son identifiant de connexion
-      // et sa date de dernière activité. Les abonnements restent administrés.
+      // Le commerçant ne peut modifier que les deux champs mis à jour
+      // par ouvrirCommerce() : identifiant et derniereActivite.
+      // Toutes les modifications d'abonnement restent réservées à l'admin.
       allow update: if estAdministrateur()
         || (
           estProprietaire(uid)
@@ -41,21 +46,43 @@ service cloud.firestore {
 
       allow delete: if estAdministrateur();
 
-      // Clients, dettes, remboursements et demandes d'abonnement
-      // sont rangés sous l'identifiant Firebase unique du commerçant.
-      match /{sousCollection}/{documentId} {
+      match /clients/{documentId} {
         allow read, write: if estProprietaire(uid) || estAdministrateur();
+      }
+
+      match /dettes/{documentId} {
+        allow read, write: if estProprietaire(uid) || estAdministrateur();
+      }
+
+      match /remboursements/{documentId} {
+        allow read, write: if estProprietaire(uid) || estAdministrateur();
+      }
+
+      match /demandesAbonnement/{documentId} {
+        allow read: if estProprietaire(uid) || estAdministrateur();
+
+        // Le commerçant peut uniquement envoyer une nouvelle demande
+        // en attente. Seul l'administrateur peut l'approuver ou la refuser.
+        allow create: if estProprietaire(uid)
+          && request.resource.data.status == "en_attente"
+          && request.resource.data.duree is int
+          && request.resource.data.montant is number
+          && request.resource.data.operateur in ["Orange Money", "Airtel Money"]
+          && request.resource.data.reference is string
+          && request.resource.data.dateCreation is timestamp;
+
+        allow update, delete: if estAdministrateur();
       }
     }
 
-    // Paramètres de paiement communs à l'application :
-    // lecture pour les comptes connectés, modification admin uniquement.
+    // Coordonnées de paiement : lecture pour les utilisateurs connectés,
+    // modification réservée à l'administrateur.
     match /parametres/{documentId} {
       allow read: if estConnecte();
       allow write: if estAdministrateur();
     }
 
-    // Tout autre document est fermé par défaut.
+    // Tout chemin non explicitement autorisé est fermé.
     match /{document=**} {
       allow read, write: if false;
     }
