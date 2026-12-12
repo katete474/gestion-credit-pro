@@ -2,7 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup,
+  getAuth, GoogleAuthProvider, signInWithRedirect,
   signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
@@ -52,6 +52,18 @@ const merchantSearch = $("merchantSearch");
 const merchantFilter = $("merchantFilter");
 
 const paymentRef = doc(db, "parametres", "paiements");
+
+(function afficherConseilNavigateurIntegre() {
+  const ua = navigator.userAgent || "";
+  if (!/FBAN|FBAV|Instagram/i.test(ua)) return;
+  const avis = document.createElement("p");
+  avis.className = "muted";
+  avis.style.cssText = "padding:12px;background:#fff4d6;border-radius:8px;color:#5b4300";
+  avis.textContent = "Pour la connexion administrateur Google, ouvrez cette page dans Chrome si Facebook bloque la redirection.";
+  const zone = document.querySelector("#login");
+  if (zone) zone.insertBefore(avis, zone.firstChild);
+})();
+
 
 let merchantsCache = [];
 let demandesCache = {};
@@ -286,15 +298,8 @@ loginBtn?.addEventListener("click", async () => {
   afficherMessage("Ouverture de Google...");
 
   try {
-    const resultat = await signInWithPopup(auth, provider);
-
-    if (resultat.user.email?.toLowerCase() !== ADMIN_EMAIL) {
-      await signOut(auth);
-      afficherMessage("Accès refusé. Compte administrateur requis.", true);
-      return;
-    }
-
-    afficherMessage("Connexion réussie.");
+    // La redirection est plus fiable que les fenêtres popup dans les navigateurs mobiles.
+    await signInWithRedirect(auth, provider);
 
   } catch (error) {
     afficherMessage(expliquerErreur(error), true);
