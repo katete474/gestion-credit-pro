@@ -792,18 +792,18 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
 
     if (accepter) {
       const duree = Number(demande.duree);
+      const dureesAutorisees = [2, 7, 15, 30, 60];
 
-      if (!Number.isFinite(duree) || duree <= 0) {
+      if (!dureesAutorisees.includes(duree)) {
         throw new Error("Durée de demande invalide.");
       }
 
-      const debut = new Date();
-      const fin = new Date(debut.getTime() + duree * 86400000);
-
+      // Le début est horodaté par Firebase, jamais par l'horloge du téléphone.
+      // L'application calcule la fin à partir de cet horodatage et des jours achetés.
       await updateDoc(doc(db, "commercants", uid), {
         statut: "actif",
-        debutAbonnement: debut.toISOString(),
-        finAbonnement: fin.toISOString(),
+        debutAbonnementTimestamp: serverTimestamp(),
+        dureeAbonnementJours: duree,
         dateAnnulationAbonnement: null,
         motifAnnulationAbonnement: null
       });
@@ -813,7 +813,10 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
         dateValidation: serverTimestamp()
       });
 
-      alert("Paiement validé. Abonnement actif.");
+      alert(
+        "Paiement validé. Abonnement activé pour " + duree +
+        " jours à partir de l'heure officielle de Firebase."
+      );
     } else {
       await updateDoc(demandeRef, {
         status: "refuse",
