@@ -294,7 +294,7 @@ async function creerCompteCommercant(event) {
   const pin = $("auth-pin").value.trim();
   const confirmation = $("auth-pin-confirm").value.trim();
 
-  if (!/^\\d{6}$/.test(pin)) {
+  if (!/^\d{6}$/.test(pin)) {
     message(
       "auth-message",
       "Le code PIN doit contenir exactement 6 chiffres.",
@@ -328,27 +328,27 @@ async function creerCompteCommercant(event) {
       const identifiant = nouvelIdentifiant();
 
       const premierMessage =
-        "PREMIER RAPPEL — NOTE ET CONSERVE TES ACCÈS\\n\\n" +
-        "Ton identifiant : " + identifiant + "\\n" +
-        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "PREMIER RAPPEL — NOTE ET CONSERVE TES ACCÈS\n\n" +
+        "Ton identifiant : " + identifiant + "\n" +
+        "Ton mot de passe (PIN) : " + pin + "\n\n" +
         "Écris immédiatement ces deux informations dans un cahier " +
         "ou enregistre-les dans ton téléphone, dans un endroit sûr. " +
         "Ne partage jamais ton PIN avec quelqu'un.";
 
       const deuxiemeMessage =
-        "DEUXIÈME RAPPEL — VÉRIFIE TON ENREGISTREMENT\\n\\n" +
-        "Ton identifiant : " + identifiant + "\\n" +
-        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "DEUXIÈME RAPPEL — VÉRIFIE TON ENREGISTREMENT\n\n" +
+        "Ton identifiant : " + identifiant + "\n" +
+        "Ton mot de passe (PIN) : " + pin + "\n\n" +
         "As-tu bien enregistré ces deux informations dans ton cahier " +
         "ou dans ton téléphone ? Vérifie-les avant de continuer.";
 
       const troisiemeMessage =
-        "TROISIÈME ET DERNIER RAPPEL\\n\\n" +
-        "Ton identifiant : " + identifiant + "\\n" +
-        "Ton mot de passe (PIN) : " + pin + "\\n\\n" +
+        "TROISIÈME ET DERNIER RAPPEL\n\n" +
+        "Ton identifiant : " + identifiant + "\n" +
+        "Ton mot de passe (PIN) : " + pin + "\n\n" +
         "Ces deux informations te serviront chaque fois que tu voudras " +
         "te connecter à GESTION CRÉDIT PRO. Assure-toi de les avoir " +
-        "conservées.\\n\\n" +
+        "conservées.\n\n" +
         "Après avoir cliqué sur OK, ton compte sera créé.";
 
       alert(premierMessage);
