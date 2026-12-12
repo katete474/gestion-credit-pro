@@ -2,7 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
 import {
-  getAuth, GoogleAuthProvider, signInWithRedirect,
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
   signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
@@ -298,8 +298,25 @@ loginBtn?.addEventListener("click", async () => {
   afficherMessage("Ouverture de Google...");
 
   try {
-    // La redirection est plus fiable que les fenêtres popup dans les navigateurs mobiles.
-    await signInWithRedirect(auth, provider);
+    // On privilégie la fenêtre Google quand elle est autorisée.
+    // Si le navigateur mobile la bloque, on bascule vers la redirection.
+    try {
+      const resultat = await signInWithPopup(auth, provider);
+      if (resultat.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+        await signOut(auth);
+        afficherMessage("Accès refusé. Utilisez le compte administrateur autorisé.", true);
+        return;
+      }
+      afficherMessage("Connexion réussie.");
+    } catch (popupError) {
+      const code = popupError?.code || "";
+      if (["auth/popup-blocked", "auth/popup-closed-by-user", "auth/operation-not-supported-in-this-environment"].includes(code)) {
+        afficherMessage("Ouverture de la connexion Google...");
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      throw popupError;
+    }
 
   } catch (error) {
     afficherMessage(expliquerErreur(error), true);
