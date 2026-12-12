@@ -1255,7 +1255,7 @@ async function ajouterDette(event) {
 
 function dettesDuClient(clientId) {
   return dettes.filter(d =>
-    d.clientId === clientId && Number(d.solde) > 0
+    d.clientId === clientId && Number(d.solde ?? (Number(d.montant || 0) - Number(d.montantPaye || 0))) > 0
   );
 }
 
@@ -1268,7 +1268,7 @@ function actualiserDettesRemboursement() {
     '<option value="">Choisir une dette</option>' +
     liste.map(d => `
       <option value="${d.id}">
-        ${escapeHTML(d.produit)} — reste ${montant(d.solde)} ${escapeHTML(d.monnaie)}
+        ${escapeHTML(d.produit)} — reste ${montant(d.solde ?? (Number(d.montant || 0) - Number(d.montantPaye || 0)))} ${escapeHTML(d.monnaie)}
       </option>
     `).join("");
 }
@@ -1440,7 +1440,7 @@ async function enregistrerRemboursement(event) {
         throw new Error("Cette dette ne correspond pas au client sélectionné.");
       }
 
-      const soldeActuel = Number(dette.solde ?? dette.montant ?? 0);
+      const soldeActuel = Math.max(0, Number(dette.solde ?? (Number(dette.montant || 0) - Number(dette.montantPaye || 0))));
 
       if (soldeActuel <= 0) {
         throw new Error("Cette dette est déjà entièrement remboursée.");
