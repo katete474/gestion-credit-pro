@@ -172,10 +172,11 @@
     <h2>Liste de tous les commerçants</h2>
 
     <section id="cleanupPanel" class="cleanup-panel">
-      <h2>Nettoyage manuel des anciens comptes</h2>
+      <h2>Suppression définitive des commerçants</h2>
       <p class="muted">
-        Cochez les commerces mal créés ou anciens que vous souhaitez
-        nettoyer. Vérifiez soigneusement avant de confirmer.
+        Cochez les commerçants abandonnés ou inutilisés à supprimer définitivement.
+        La suppression efface aussi leurs clients, leurs dettes impayées,
+        leurs remboursements, leurs ventes et leurs demandes d'abonnement.
       </p>
 
       <p id="selectionMessage">
@@ -183,12 +184,12 @@
       </p>
 
       <button id="deleteSelectedBtn" class="reject" disabled>
-        Nettoyer les données sélectionnées
+        Supprimer définitivement les comptes sélectionnés
       </button>
 
       <p class="muted">
-        Cette opération supprime les données Firestore du commerce,
-        mais ne supprime pas son compte Firebase Authentication.
+        Cette suppression est irréversible. Les données Firestore sont supprimées,
+        mais le compte Firebase Authentication du commerçant n'est pas supprimé.
       </p>
     </section>
 
@@ -216,6 +217,6 @@
   <a href="index.html">Retour à l'application</a>
 </div>
 
-<script type="module" src="js/admin.js?v=14"></script>
+<script type="module" src="js/admin.js?v=15"></script>
 </body>
 </html>
