@@ -83,17 +83,26 @@ service cloud.firestore {
 
       // CLIENTS : accès limité au propriétaire du commerce et à l'administrateur.
       match /clients/{documentId} {
-        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
+        // Le propriétaire conserve la lecture de ses données même après expiration.
+        allow read: if estAdministrateur() || estProprietaire(uid);
+        // Toute création, modification ou suppression reste soumise à un abonnement valide.
+        allow create, update, delete: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // DETTES : conservées dans leur sous-collection séparée.
       match /dettes/{documentId} {
-        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
+        // Le propriétaire conserve la lecture de ses données même après expiration.
+        allow read: if estAdministrateur() || estProprietaire(uid);
+        // Toute création, modification ou suppression reste soumise à un abonnement valide.
+        allow create, update, delete: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // REMBOURSEMENTS : conservés dans leur sous-collection séparée.
       match /remboursements/{documentId} {
-        allow read, write: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
+        // Le propriétaire conserve la lecture de ses données même après expiration.
+        allow read: if estAdministrateur() || estProprietaire(uid);
+        // Toute création, modification ou suppression reste soumise à un abonnement valide.
+        allow create, update, delete: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
       }
 
       // VENTES AU COMPTANT :
@@ -104,7 +113,7 @@ service cloud.firestore {
       // - aucune modification/suppression par le commerçant après enregistrement.
       match /ventes/{venteId} {
 
-        allow read: if estAdministrateur() || (estProprietaire(uid) && abonnementValide(uid));
+        allow read: if estAdministrateur() || estProprietaire(uid);
 
         allow create: if estProprietaire(uid)
           && abonnementValide(uid)
