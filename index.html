@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Crédit Pro">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>GESTION CRÉDIT PRO</title>
-  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 
@@ -296,7 +296,34 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=20"></script>
+
+<script>
+/* Diagnostic visible : évite une page blanche silencieuse si le démarrage échoue. */
+(() => {
+  let dejaAffiche = false;
+  function signaler(message) {
+    if (dejaAffiche) return;
+    dejaAffiche = true;
+    const panneau = document.createElement("div");
+    panneau.setAttribute("role", "alert");
+    panneau.style.cssText = "margin:16px;padding:16px;border:2px solid #b42318;border-radius:10px;background:#fff4f2;color:#7a271a;font:14px Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere";
+    panneau.innerHTML = "<strong>Le démarrage de GESTION CRÉDIT PRO a rencontré un problème.</strong><p></p><small>Vérifiez votre connexion Internet puis actualisez la page. Si le problème continue, transmettez ce message au service client.</small>";
+    panneau.querySelector("p").textContent = String(message || "Erreur JavaScript inconnue");
+    document.body.insertBefore(panneau, document.body.firstChild);
+  }
+  window.addEventListener("error", event => {
+    if (event && (event.message || event.filename)) {
+      signaler((event.message || "Erreur de chargement") + (event.filename ? " — " + event.filename : ""));
+    }
+  });
+  window.addEventListener("unhandledrejection", event => {
+    const raison = event.reason;
+    signaler(raison && raison.message ? raison.message : String(raison || "Erreur de démarrage"));
+  });
+})();
+</script>
+
+<script type="module" src="js/main.js?v=21"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
