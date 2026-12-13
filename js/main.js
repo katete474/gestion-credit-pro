@@ -1198,14 +1198,58 @@ function remplirSelectClients() {
 
   if (selectDette) filtrerClientsPourDette();
 
-  if (selectRemb) {
-    const ancienneValeur = selectRemb.value;
-    selectRemb.innerHTML =
-      '<option value="">Rechercher un client...</option>' +
-      clients.map(c => `
-        <option value="${c.id}">${escapeHTML(c.nom)} — ${escapeHTML(c.telephone || "")}</option>
-      `).join("");
-    selectRemb.value = ancienneValeur;
+  if (selectRemb) filtrerClientsPourRemboursement();
+}
+
+function filtrerClientsPourRemboursement() {
+  const recherche = $("remb-recherche-client");
+  const select = $("remb-client");
+  const compteur = $("remb-resultats-clients");
+  if (!select) return;
+
+  const terme = (recherche?.value || "").trim();
+  const normalise = normaliserRecherche(terme);
+  const chiffres = normaliserTelephone(terme);
+
+  // Ne proposer que les clients ayant encore un solde à payer.
+  const resultat = terme
+    ? clients.filter(client => {
+        const aUneDette = dettes.some(d =>
+          d.clientId === client.id &&
+          Number(d.solde ?? (Number(d.montant || 0) - Number(d.montantPaye || 0))) > 0
+        );
+        const texte = normaliserRecherche(texteRechercheClient(client));
+        const telephone = normaliserTelephone(client.telephone || "");
+        return aUneDette && (texte.includes(normalise) || (chiffres && telephone.includes(chiffres)));
+      }).slice(0, 50)
+    : [];
+
+  const ancienneValeur = select.value;
+  select.innerHTML = '<option value="">' +
+    (terme ? "Sélectionner le client correspondant..." : "Tapez un nom ou un numéro ci-dessus...") +
+    '</option>' +
+    resultat.map(client => {
+      const details = [client.telephone, client.adresse].filter(Boolean).join(" · ");
+      return '<option value="' + escapeHTML(client.id) + '">' +
+        escapeHTML(client.nom || "Client sans nom") +
+        (details ? " — " + escapeHTML(details) : "") +
+        '</option>';
+    }).join("");
+
+  if (resultat.some(client => client.id === ancienneValeur)) {
+    select.value = ancienneValeur;
+  } else {
+    select.value = "";
+    actualiserDettesRemboursement();
+  }
+
+  if (compteur) {
+    compteur.textContent = !terme
+      ? "Saisissez le nom, le téléphone ou une autre information pour retrouver un client ayant une dette."
+      : resultat.length
+        ? resultat.length + " client(s) trouvé(s) avec une dette impayée" +
+          (resultat.length === 50 ? " — précisez la recherche pour affiner." : "") + "."
+        : "Aucun client avec une dette impayée ne correspond à cette recherche.";
   }
 }
 
@@ -1747,6 +1791,8 @@ function connecterEvenements() {
   $("recherche-client").addEventListener("input", afficherClients);
   $("recherche-dettes")?.addEventListener("input", afficherDettes);
   $("recherche-remboursements")?.addEventListener("input", afficherRemboursements);
+  $("remb-recherche-client")?.addEventListener("input", filtrerClientsPourRemboursement);
+  $("remb-client")?.addEventListener("change", actualiserDettesRemboursement);
   $("remb-montant")?.addEventListener("input", afficherApercuRemboursement);
   $("remb-dette")?.addEventListener("change", afficherApercuRemboursement);
 
@@ -1931,7 +1977,7 @@ function installerGestionPWA() {
     }
   });
 
-  navigator.serviceWorker.register("./service-worker.js?v=19", {
+  navigator.serviceWorker.register("./service-worker.js?v=20", {
     updateViaCache: "none"
   }).then(registration => {
     enregistrementApplication = registration;
