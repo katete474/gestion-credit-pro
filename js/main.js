@@ -1196,28 +1196,57 @@ function remplirSelectClients() {
   const selectDette = $("dette-client");
   const selectRemb = $("remb-client");
 
-  if (selectDette) {
-    const ancienneValeur = selectDette.value;
-
-    selectDette.innerHTML =
-      '<option value="">Choisir un client</option>' +
-      clients.map(c => `
-        <option value="${c.id}">${escapeHTML(c.nom)}</option>
-      `).join("");
-
-    selectDette.value = ancienneValeur;
-  }
+  if (selectDette) filtrerClientsPourDette();
 
   if (selectRemb) {
     const ancienneValeur = selectRemb.value;
-
     selectRemb.innerHTML =
       '<option value="">Rechercher un client...</option>' +
       clients.map(c => `
-        <option value="${c.id}">${escapeHTML(c.nom)}</option>
+        <option value="${c.id}">${escapeHTML(c.nom)} — ${escapeHTML(c.telephone || "")}</option>
       `).join("");
-
     selectRemb.value = ancienneValeur;
+  }
+}
+
+function filtrerClientsPourDette() {
+  const recherche = $("dette-recherche-client");
+  const select = $("dette-client");
+  const compteur = $("dette-resultats-clients");
+  if (!select) return;
+
+  const terme = (recherche?.value || "").trim();
+  const normalise = normaliserRecherche(terme);
+  const chiffres = normaliserTelephone(terme);
+
+  const resultat = terme.length
+    ? clients.filter(client => {
+        const texte = normaliserRecherche(texteRechercheClient(client));
+        const telephone = normaliserTelephone(client.telephone || "");
+        return texte.includes(normalise) || (chiffres && telephone.includes(chiffres));
+      }).slice(0, 50)
+    : [];
+
+  const ancienneValeur = select.value;
+  select.innerHTML = '<option value="">'+
+    (terme ? "Sélectionner le client correspondant..." : "Tapez un nom ou un numéro ci-dessus...") +
+    '</option>' +
+    resultat.map(client => {
+      const details = [client.telephone, client.adresse].filter(Boolean).join(" · ");
+      return '<option value="'+escapeHTML(client.id)+'">'+
+        escapeHTML(client.nom || "Client sans nom")+
+        (details ? " — "+escapeHTML(details) : "")+
+        '</option>';
+    }).join("");
+
+  if (resultat.some(client => client.id === ancienneValeur)) select.value = ancienneValeur;
+
+  if (compteur) {
+    compteur.textContent = !terme
+      ? "Saisissez au moins une partie du nom, du téléphone ou de l'adresse du client."
+      : resultat.length
+        ? resultat.length+" résultat(s) affiché(s)"+(resultat.length === 50 ? " — précisez la recherche pour affiner." : "")+"."
+        : "Aucun client trouvé. Vérifiez l'orthographe ou le numéro.";
   }
 }
 
@@ -1755,6 +1784,7 @@ function connecterEvenements() {
   });
 
   $("form-dette").addEventListener("submit", ajouterDette);
+  $("dette-recherche-client")?.addEventListener("input", filtrerClientsPourDette);
 
   $("remb-client").addEventListener(
     "change",
@@ -1901,7 +1931,7 @@ function installerGestionPWA() {
     }
   });
 
-  navigator.serviceWorker.register("./service-worker.js?v=18", {
+  navigator.serviceWorker.register("./service-worker.js?v=19", {
     updateViaCache: "none"
   }).then(registration => {
     enregistrementApplication = registration;
