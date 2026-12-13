@@ -514,6 +514,48 @@ async function annulerAbonnement(uid, bouton) {
   }
 }
 
+async function suspendreCommerce(uid, commerce, bouton) {
+  const motif = prompt("Motif de suspension (facultatif) :", "Suspension administrative");
+  if (motif === null) return;
+  if (!confirm("Suspendre " + (commerce.nom || "ce commerçant") + " ? Ses données seront conservées.")) return;
+  bouton.disabled = true;
+  try {
+    await updateDoc(doc(db, "commercants", uid), {
+      statutAvantSuspension: commerce.statut || "expire",
+      statut: "suspendu",
+      dateSuspension: serverTimestamp(),
+      motifSuspension: motif.trim() || "Suspension administrative"
+    });
+    alert("Compte suspendu. Les données sont conservées.");
+    await chargerCommercants();
+  } catch (error) {
+    alert(expliquerErreur(error));
+    bouton.disabled = false;
+  }
+}
+
+async function reactiverCommerce(uid, commerce, bouton) {
+  if (!confirm("Réactiver l'accès de " + (commerce.nom || "ce commerçant") + " ?")) return;
+  bouton.disabled = true;
+  try {
+    const ancien = String(commerce.statutAvantSuspension || "expire").toLowerCase();
+    let statut = "expire";
+    if (ancien === "essai" && dateValeur(dateFinEssaiAdmin(commerce)) > Date.now()) statut = "essai";
+    if (ancien === "actif" && dateValeur(dateFinAbonnementAdmin(commerce)) > Date.now()) statut = "actif";
+    await updateDoc(doc(db, "commercants", uid), {
+      statut,
+      dateReactivation: serverTimestamp(),
+      motifSuspension: null,
+      statutAvantSuspension: null
+    });
+    alert(statut === "expire" ? "La suspension est levée, mais l'abonnement est expiré." : "Accès réactivé.");
+    await chargerCommercants();
+  } catch (error) {
+    alert(expliquerErreur(error));
+    bouton.disabled = false;
+  }
+}
+
 /* =========================================
    RECHERCHE ET FILTRES
 ========================================= */
@@ -690,16 +732,20 @@ async function chargerCommercants() {
 
       const zoneActions = carte.querySelector(".actions-abonnement");
 
-      if (etat.abonnementActif) {
+      if (etat.abonnementActif || etat.essai) {
         const bouton = document.createElement("button");
-        bouton.textContent = "Annuler l'abonnement";
+        bouton.textContent = "Suspendre le commerçant";
         bouton.className = "reject";
-        bouton.addEventListener("click", () => annulerAbonnement(uid, bouton));
+        bouton.addEventListener("click", () => suspendreCommerce(uid, commerce, bouton));
         zoneActions.appendChild(bouton);
       } else if (etat.suspendu) {
-        zoneActions.textContent = "Abonnement annulé ou suspendu.";
+        const bouton = document.createElement("button");
+        bouton.textContent = "Réactiver l'accès";
+        bouton.className = "approve";
+        bouton.addEventListener("click", () => reactiverCommerce(uid, commerce, bouton));
+        zoneActions.appendChild(bouton);
       } else if (etat.expire) {
-        zoneActions.textContent = "Abonnement expiré.";
+        zoneActions.textContent = "Abonnement expiré : validez un paiement pour rétablir l'accès.";
       }
 
       const zoneDemandes = carte.querySelector(".demandes");
