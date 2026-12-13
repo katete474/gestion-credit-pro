@@ -16,7 +16,8 @@
       color: #172b45;
     }
     .container {
-      max-width: 950px;
+      width: min(100%, 1280px);
+      max-width: 1280px;
       margin: 20px auto;
       background: white;
       padding: 20px;
@@ -111,7 +112,13 @@
       flex: 0 0 24px;
       cursor: pointer;
     }
-    @media (min-width: 1000px) {\n      .container { padding: 28px; }\n      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n      #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }\n      #merchantList > .item { margin: 0; min-width: 0; }\n    }\n    @media (max-width: 600px) {
+    @media (min-width: 1000px) {\n      .container { padding: 28px; }\n      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n      #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }\n      #merchantList > .item { margin: 0; min-width: 0; }\n    }\n    @media (min-width: 1000px) {
+      .container { padding: 28px; }
+      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+      #merchantList > .item { margin: 0; min-width: 0; }
+    }
+    @media (max-width: 600px) {
       .container { padding: 14px; }
       .stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
