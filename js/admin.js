@@ -151,8 +151,8 @@ function actualiserSelection() {
   if (deleteSelectedBtn) {
     deleteSelectedBtn.disabled = nombre === 0;
     deleteSelectedBtn.textContent = nombre
-      ? "Nettoyer les données de " + nombre + " compte(s)"
-      : "Nettoyer les données sélectionnées";
+      ? "Supprimer définitivement " + nombre + " compte(s)"
+      : "Supprimer définitivement les comptes sélectionnés";
   }
 }
 
@@ -222,41 +222,46 @@ async function nettoyerComptesSelectionnes() {
   const uids = Array.from(selectedMerchantUids);
 
   if (!uids.length) {
-    alert("Veuillez cocher au moins un commerce dans la liste.");
+    alert("Veuillez cocher au moins un commerçant dans la liste.");
     return;
   }
 
+  const noms = uids.map(uid => {
+    const element = merchantsCache.find(item => item.uid === uid);
+    return element?.commerce?.nom || uid;
+  });
+  const listeNoms = noms.slice(0, 8).map(nom => "• " + nom).join("\n");
+  const supplement = noms.length > 8
+    ? "\n• et " + (noms.length - 8) + " autre(s)"
+    : "";
+
+  // Une seule confirmation explicite, sans saisie manuelle du mot SUPPRIMER.
   const confirmation = confirm(
-    "ATTENTION ! Vous allez supprimer les données Firestore de " +
-    uids.length + " commerce(s).\n\n" +
-    "Les clients, dettes, remboursements, demandes d'abonnement " +
-    "et le document principal seront supprimés.\n\n" +
-    "Cette opération est irréversible. Continuer ?"
+    "SUPPRESSION DÉFINITIVE\n\n" +
+    "Vous avez sélectionné " + uids.length + " commerçant(s) :\n" +
+    listeNoms + supplement + "\n\n" +
+    "Toutes leurs données seront effacées de Firestore : clients, " +
+    "dettes même impayées, remboursements, ventes, demandes " +
+    "d'abonnement et dossier principal.\n\n" +
+    "Cette action est irréversible. Confirmez-vous la suppression ?"
   );
 
   if (!confirmation) return;
 
-  const code = prompt(
-    "Tapez exactement SUPPRIMER pour confirmer :"
-  );
-
-  if (code !== "SUPPRIMER") {
-    alert("Opération annulée.");
-    return;
-  }
-
   deleteSelectedBtn.disabled = true;
-  deleteSelectedBtn.textContent = "Nettoyage en cours...";
+  deleteSelectedBtn.textContent = "Suppression en cours...";
 
   let succes = 0;
   const erreurs = [];
 
   for (const uid of uids) {
     try {
+      // Supprimer toutes les collections de données avant le document principal.
       for (const nom of [
         "clients",
         "dettes",
         "remboursements",
+        "ventes",
         "demandesAbonnement"
       ]) {
         await supprimerSousCollection(uid, nom);
@@ -269,24 +274,37 @@ async function nettoyerComptesSelectionnes() {
 
     } catch (error) {
       console.error("Erreur suppression du commerce :", uid, error);
-      erreurs.push(uid + " : " + expliquerErreur(error));
+      erreurs.push(
+        (noms[uids.indexOf(uid)] || uid) + " (" + uid + ") : " +
+        expliquerErreur(error)
+      );
     }
   }
 
-  await chargerCommercants();
+  try {
+    await chargerCommercants();
+  } catch (error) {
+    console.error("Actualisation après suppression :", error);
+  }
   actualiserSelection();
 
   if (erreurs.length) {
     alert(
-      succes + " commerce(s) nettoyé(s).\n\nErreurs :\n" +
+      succes + " commerçant(s) supprimé(s).\n\n" +
+      "Certains dossiers n'ont pas pu être supprimés :\n" +
       erreurs.join("\n")
     );
   } else {
     alert(
-      succes + " commerce(s) nettoyé(s).\n\n" +
-      "Les comptes Firebase Authentication ne sont pas supprimés."
+      "Suppression terminée : " + succes + " commerçant(s).\n\n" +
+      "Toutes les données Firestore de ces commerces ont été supprimées, " +
+      "y compris les dettes impayées et les ventes.\n\n" +
+      "Leurs comptes Firebase Authentication restent présents ; " +
+      "seules les données Firestore ont été effacées."
     );
   }
+
+  actualiserSelection();
 }
 
 /* =========================================
