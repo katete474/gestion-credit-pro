@@ -725,7 +725,7 @@ async function chargerCommercants() {
             <div class="actions-abonnement"></div>
             <h4>Demandes d'abonnement</h4>
             <div class="demandes">Chargement...</div>
-            <h4>Historique des clients, dettes et remboursements</h4>
+            <h4>Dossier complet : clients, dettes, remboursements, ventes et abonnements</h4>
             <div class="merchant-operations">Ouvrez ce dossier pour charger l'historique.</div>
           </div>
         </details>
