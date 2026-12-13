@@ -145,9 +145,12 @@
       <button id="btn-ajouter-dette">+ Ajouter produit</button>
       <form id="form-dette" hidden>
         <h3>Nouvelle dette</h3>
-        <label>Client</label>
+        <label for="dette-recherche-client">Rechercher un client</label>
+        <input id="dette-recherche-client" type="search" placeholder="Nom, téléphone, adresse ou autre information..." autocomplete="off">
+        <small id="dette-resultats-clients">Saisissez une partie du nom, du numéro ou de l'adresse du client.</small>
+        <label for="dette-client">Sélectionner le client trouvé</label>
         <select id="dette-client" required>
-          <option value="">Choisir un client</option>
+          <option value="">Tapez un nom ou un numéro ci-dessus...</option>
         </select>
         <label>Nom du produit</label>
         <input id="dette-produit" type="text" placeholder="Produit vendu" required>
@@ -290,7 +293,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=18"></script>
+<script type="module" src="js/main.js?v=19"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
