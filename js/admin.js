@@ -556,6 +556,61 @@ async function reactiverCommerce(uid, commerce, bouton) {
   }
 }
 
+async function chargerDossierCommercant(uid, commerce, zone, detail) {
+  try {
+    zone.textContent = "Chargement du dossier complet...";
+    const noms = ["clients", "dettes", "remboursements", "ventes"];
+    const snaps = await Promise.all(noms.map(n => getDocs(collection(db, "commercants", uid, n))));
+    const clients = snaps[0].docs.map(d => ({id:d.id,...d.data()}));
+    const dettes = snaps[1].docs.map(d => ({id:d.id,...d.data()}));
+    const remboursements = snaps[2].docs.map(d => ({id:d.id,...d.data()}));
+    const ventes = snaps[3].docs.map(d => ({id:d.id,...d.data()}));
+    const demandes = demandesCache[uid] || [];
+    const fmt = n => Number(n || 0).toLocaleString("fr-FR",{maximumFractionDigits:2});
+    const nomClient = id => clients.find(c => c.id === id)?.nom || "Client inconnu";
+    const afficherListe = (liste, type) => liste.length ? liste.map(x => {
+      let texte = "<strong>"+securiser(x.nom || x.clientNom || x.produit || x.motif || type)+"</strong>";
+      texte += "<p>Client : "+securiser(x.clientNom || nomClient(x.clientId))+"</p>";
+      if (type === "Client") texte += "<p>Téléphone : "+securiser(x.telephone||"—")+" | Adresse : "+securiser(x.adresse||"—")+"</p>";
+      if (type === "Vente") {
+        texte += (x.produits||[]).map(p=>"<p>"+securiser(p.nom)+" — "+fmt(p.quantite)+" × "+fmt(p.prixUnitaire)+" = "+fmt(p.sousTotal ?? Number(p.quantite||0)*Number(p.prixUnitaire||0))+" "+securiser(x.monnaie||"FC")+"</p>").join("");
+        texte += "<p><b>Total : "+fmt(x.montantTotal)+" "+securiser(x.monnaie||"FC")+"</b></p>";
+      } else if (type !== "Client") {
+        texte += "<p>Montant : "+fmt(x.montant ?? x.amount)+" "+securiser(x.monnaie||"FC")+"</p>";
+        texte += "<p>Payé : "+fmt(x.montantPaye ?? x.montantVerse ?? x.paye ?? 0)+" | Solde : "+fmt(x.solde ?? x.reste ?? x.balance ?? 0)+"</p>";
+        texte += "<p>Statut : "+securiser(x.statut||"—")+"</p>";
+      }
+      const date = x.dateCreation || x.date;
+      texte += "<small>Date : "+securiser(dateTexte(date))+"</small>";
+      return "<div class='item'>"+texte+"</div>";
+    }).join("") : "<p>Aucun enregistrement.</p>";
+    const totaux = {};
+    ventes.forEach(v => { const m=v.monnaie||"FC"; totaux[m]=(totaux[m]||0)+Number(v.montantTotal||0); });
+    const resumeVentes = Object.entries(totaux).map(([m,n])=>"<p><b>Total des ventes : "+fmt(n)+" "+securiser(m)+"</b></p>").join("");
+    const demandesHtml = demandes.length ? demandes.map(e => {
+      const d=e.data||{};
+      return "<div class='item'><b>"+securiser(d.status||"en_attente")+"</b><p>Formule : "+securiser(d.duree||"—")+" jours | Montant : "+fmt(d.montant)+" FC</p><p>Opérateur : "+securiser(d.operateur||"—")+"</p><p>Référence : "+securiser(d.reference||"—")+"</p><p>Preuve : "+securiser(d.preuve||"Non fournie")+"</p><p>Date : "+securiser(dateTexte(d.dateCreation))+"</p></div>";
+    }).join("") : "<p>Aucune demande.</p>";
+    zone.innerHTML = "<p><b>Clients :</b> "+clients.length+" | <b>Dettes :</b> "+dettes.length+" | <b>Remboursements :</b> "+remboursements.length+" | <b>Ventes :</b> "+ventes.length+"</p>" +
+      "<button type='button' class='print-dossier'>Imprimer / Enregistrer en PDF</button>" +
+      "<h4>Clients</h4>"+afficherListe(clients,"Client")+
+      "<h4>Dettes</h4>"+afficherListe(dettes,"Dette")+
+      "<h4>Remboursements</h4>"+afficherListe(remboursements,"Remboursement")+
+      "<h4>Ventes</h4>"+resumeVentes+afficherListe(ventes,"Vente")+
+      "<h4>Abonnements et paiements</h4>"+demandesHtml;
+    zone.querySelector(".print-dossier").addEventListener("click", () => {
+      const fenetre = window.open("", "_blank");
+      if (!fenetre) { alert("Autorisez les fenêtres pop-up pour enregistrer le dossier en PDF."); return; }
+      fenetre.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Dossier commerçant</title><style>body{font-family:Arial;padding:20px;color:#172b45}h1,h2,h3,h4{color:#123c69}.item{border:1px solid #ccd3dc;padding:10px;margin:8px 0;break-inside:avoid}small{color:#667085}@media print{button{display:none}}</style></head><body><h1>GESTION CRÉDIT PRO</h1><h2>"+securiser(commerce.nom||"Commerce")+"</h2><p>Téléphone : "+securiser(commerce.telephone||"—")+"</p><p>Identifiant : "+securiser(commerce.identifiant||"—")+"</p><p>UID : "+securiser(uid)+"</p><p>Statut : "+securiser(commerce.statut||"—")+"</p><p>Créé le : "+securiser(dateTexte(commerce.dateCreation))+"</p><p>Imprimé le : "+securiser(new Date().toLocaleString("fr-FR"))+"</p>"+zone.innerHTML+"</body></html>");
+      fenetre.document.close(); fenetre.focus(); fenetre.print();
+    });
+    detail.dataset.loaded = "yes";
+  } catch (error) {
+    zone.textContent = "Erreur de chargement : " + expliquerErreur(error);
+    detail.dataset.loaded = "";
+  }
+}
+
 /* =========================================
    RECHERCHE ET FILTRES
 ========================================= */
@@ -705,29 +760,7 @@ async function chargerCommercants() {
       detail.addEventListener("toggle", async () => {
         if (!detail.open || detail.dataset.loaded) return;
         detail.dataset.loaded = "loading";
-        const zone = carte.querySelector(".merchant-operations");
-        zone.textContent = "Chargement de l'historique...";
-        try {
-          const names = ["clients", "dettes", "remboursements"];
-          const snapshots = await Promise.all(names.map(name =>
-            getDocs(collection(db, "commercants", uid, name))
-          ));
-          const clients = snapshots[0].docs.map(d => ({id:d.id, ...d.data()}));
-          const dettes = snapshots[1].docs.map(d => d.data());
-          const remboursements = snapshots[2].docs.map(d => d.data());
-          const clientName = id => clients.find(x => x.id === id)?.nom || "Client inconnu";
-          const ops = [
-            ...dettes.map(x => ({type:"Dette", ...x})),
-            ...remboursements.map(x => ({type:"Remboursement", ...x}))
-          ].sort((a,b) => dateValeur(b.dateCreation)-dateValeur(a.dateCreation));
-          zone.innerHTML = "<p>Clients : <strong>"+clients.length+"</strong> | Dettes : <strong>"+dettes.length+"</strong> | Remboursements : <strong>"+remboursements.length+"</strong></p>" +
-            "<h4>Clients</h4>" + (clients.length ? clients.map(x => "<div class='item'><strong>"+securiser(x.nom)+"</strong><p>Téléphone : "+securiser(x.telephone||"Non renseigné")+"</p><p>Adresse : "+securiser(x.adresse||"Non renseignée")+"</p><p>Date : "+securiser(dateTexte(x.dateCreation))+"</p></div>").join("") : "<p>Aucun client.</p>") +
-            "<h4>Opérations</h4>" + (ops.length ? ops.map(x => "<div class='item'><strong>"+securiser(x.type)+" : "+securiser(x.produit||"Produit")+"</strong><p>Client : "+securiser(clientName(x.clientId))+"</p><p>Montant : "+securiser(x.montant||0)+" "+securiser(x.monnaie||"FC")+"</p><p>Solde : "+securiser(x.solde??"—")+"</p><p>Date : "+securiser(dateTexte(x.dateCreation))+"</p></div>").join("") : "<p>Aucune opération.</p>");
-          detail.dataset.loaded = "yes";
-        } catch (err) {
-          zone.textContent = "Erreur de chargement : " + expliquerErreur(err);
-          detail.dataset.loaded = "";
-        }
+        await chargerDossierCommercant(uid, commerce, carte.querySelector(".merchant-operations"), detail);
       });
 
       const zoneActions = carte.querySelector(".actions-abonnement");
