@@ -177,9 +177,12 @@
       <div id="resultats-recherche-remboursement"></div>
       <h3>Enregistrer un paiement</h3>
       <form id="form-remboursement">
-        <label>Choisir le client</label>
+        <label for="remb-recherche-client">Rechercher rapidement le client à rembourser</label>
+        <input id="remb-recherche-client" type="search" placeholder="Nom, téléphone, adresse ou autre information..." autocomplete="off">
+        <small id="remb-resultats-clients">Saisissez une information pour retrouver rapidement le client parmi ceux qui ont une dette impayée.</small>
+        <label for="remb-client">Choisir le client trouvé</label>
         <select id="remb-client" required>
-          <option value="">Rechercher un client...</option>
+          <option value="">Tapez un nom ou un numéro ci-dessus...</option>
         </select>
         <label>Dette concernée</label>
         <select id="remb-dette" required>
@@ -293,7 +296,7 @@
 </main>
 
 <!-- Nouvelle version forcée de main.js -->
-<script type="module" src="js/main.js?v=19"></script>
+<script type="module" src="js/main.js?v=20"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
