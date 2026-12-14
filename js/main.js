@@ -5,7 +5,7 @@
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { initialiserVentes, afficherRapportVentes, obtenirVentesHistorique } from "./ventes.js";
+import { initialiserVentes, afficherRapportVentes, obtenirVentesHistorique } from "./ventes.js?v=2";
 
 import {
   getAuth,
@@ -1090,8 +1090,9 @@ async function chargerDonnees() {
       ...x.data()
     }));
 
+    // Les clients les plus anciens restent en haut ; chaque nouveau client s'ajoute en bas.
     clients.sort((a, b) =>
-      (a.nom || "").localeCompare(b.nom || "")
+      dateValeur(a.dateCreation) - dateValeur(b.dateCreation)
     );
 
     dettes.sort((a, b) =>
