@@ -1028,7 +1028,7 @@ function dateDepuis(value) {
 }
 
 async function synchroniserFileAbonnements() {
-  if (!uid || !commerce) return;
+  if (!uid || !commerce || commerce.statut === "suspendu") return;
   const snap = await getDocs(collectionCommerce("demandesAbonnement"));
   const maintenant = Date.now();
   const approuves = snap.docs.map(x => ({ id: x.id, ...x.data() }))
@@ -1116,7 +1116,7 @@ async function chargerDemandes() {
         const actif = statut === "approuve" && dateDepuis(d.dateActivationPrevue) &&
           Date.now() >= dateDepuis(d.dateActivationPrevue).getTime() &&
           dateDepuis(d.dateExpirationPrevue) && Date.now() < dateDepuis(d.dateExpirationPrevue).getTime();
-        const couleur = statut === "refuse" ? "#c62828" : "#16803c";
+        const couleur = statut === "refuse" ? "#c62828" : statut === "en_attente" ? "#b7791f" : "#16803c";
         const libelle = statut === "en_attente" ? "En attente de validation" :
           statut === "refuse" ? "Rejeté" : actif ? "Actif" : "Validé — en attente de son tour";
         return `<details class="fiche-ligne" style="border-left:4px solid ${couleur}">
