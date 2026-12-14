@@ -752,11 +752,35 @@ function bloquerAccesAbonnement() {
   ouvrirPage("abonnement");
 }
 
-function verifierExpirationEnCours() {
-  if (!commerce || abonnementBloque) return;
+async function verifierExpirationEnCours() {
+  if (!commerce) return;
+
+  const fin = dateFinAbonnement();
+  const doitResynchroniser = abonnementBloque || !fin || Date.now() >= fin.getTime();
+  if (!doitResynchroniser) return;
+
+  abonnementBloque = false;
+  try {
+    await synchroniserFileAbonnements();
+  } catch (error) {
+    console.warn("Vérification de la file des abonnements impossible :", error);
+  }
 
   if (abonnementDoitEtreBloque()) {
     bloquerAccesAbonnement();
+    return;
+  }
+
+  if (abonnementBloque === false) {
+    document.querySelectorAll("nav button[data-view]").forEach(button => {
+      button.hidden = false;
+    });
+    actualiserAbonnement();
+    if (auth.currentUser && commerce) {
+      try { await chargerDonnees(); } catch (error) {
+        console.warn("Actualisation des données après renouvellement :", error);
+      }
+    }
   }
 }
 
