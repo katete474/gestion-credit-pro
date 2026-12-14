@@ -129,7 +129,13 @@
       flex: 0 0 24px;
       cursor: pointer;
     }
-    @media (min-width: 1000px) {\n      .container { padding: 28px; }\n      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n      #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }\n      #merchantList > .item { margin: 0; min-width: 0; }\n    }\n    @media (min-width: 1000px) {
+    @media (min-width: 1000px) {
+      .container { padding: 28px; }
+      .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+      #merchantList > .item { margin: 0; min-width: 0; }
+    }
+    @media (min-width: 1000px) {
       .container { padding: 28px; }
       .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       #merchantList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -254,6 +260,6 @@
   <a href="index.html">Retour à l'application</a>
 </div>
 
-<script type="module" src="js/admin.js?v=19"></script>
+<script type="module" src="js/admin.js?v=20"></script>
 </body>
 </html>
