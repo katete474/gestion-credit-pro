@@ -1005,14 +1005,10 @@ async function chargerDemandes() {
   );
 
   $("mes-demandes").innerHTML = demandes.length
-    ? demandes.map(d => `
-      <div class="item">
-        <strong>${d.duree} jours — ${montant(d.montant)} FC</strong>
-        <p>${escapeHTML(d.operateur)} : ${escapeHTML(d.reference)}</p>
-        <p>Statut : ${escapeHTML(d.status || "en_attente")}</p>
-        <small>${dateTexte(d.dateCreation)}</small>
-      </div>
-    `).join("")
+    ? demandes.map(d => `<details class="fiche-ligne">
+        <summary class="ligne-resume"><strong>${d.duree} jours — ${montant(d.montant)} FC</strong><span>Statut : ${escapeHTML(d.status || "en_attente")}</span><small>Toucher pour voir le détail ▾</small></summary>
+        <div class="fiche-details"><p><strong>Opérateur :</strong> ${escapeHTML(d.operateur)}</p><p><strong>Référence :</strong> ${escapeHTML(d.reference)}</p><p><strong>Statut :</strong> ${escapeHTML(d.status || "en_attente")}</p><small>${escapeHTML(dateTexte(d.dateCreation))}</small></div>
+      </details>`).join("")
     : "<p>Aucune demande d'abonnement.</p>";
 }
 
@@ -1123,32 +1119,23 @@ async function chargerDonnees() {
 /* 10. GESTION DES CLIENTS */
 
 function afficherClients() {
-  const rechercheBrute = $("recherche-client")?.value || "";
-  const recherche = normaliserRecherche(rechercheBrute);
-  const rechercheChiffres = normaliserTelephone(rechercheBrute);
-
-  const resultat = clients.filter(client => {
-    const texte = normaliserRecherche([
-      client.nom, client.telephone, client.adresse
-    ].join(" "));
-    const telephone = normaliserTelephone(client.telephone);
-    return !recherche ||
-      texte.includes(recherche) ||
-      (rechercheChiffres && telephone.includes(rechercheChiffres));
+  const q = $("recherche-client")?.value || "";
+  const nq = normaliserRecherche(q), digits = normaliserTelephone(q);
+  const rows = clients.filter(c => {
+    const t = normaliserRecherche([c.nom,c.telephone,c.adresse].join(" "));
+    return !nq || t.includes(nq) || (digits && normaliserTelephone(c.telephone).includes(digits));
   });
-
-  $("liste-clients").innerHTML = resultat.length
-    ? resultat.map(client => `
-      <div class="item fiche-client-simple">
-        <strong>${escapeHTML(client.nom || "Client sans nom")}</strong>
-        <p>Téléphone : ${escapeHTML(client.telephone || "Non renseigné")}</p>
-        <p>Adresse : ${escapeHTML(client.adresse || "Non renseignée")}</p>
-        <small>Client enregistré le : ${escapeHTML(dateTexte(client.dateCreation))}</small>
-        <button type="button" data-delete-client="${escapeHTML(client.id)}">Supprimer ce client</button>
+  $("liste-clients").innerHTML = rows.length ? rows.map(c => `
+    <details class="fiche-ligne">
+      <summary class="ligne-resume"><strong>${escapeHTML(c.nom || "Client sans nom")}</strong><span>${escapeHTML(c.telephone || "Numéro non renseigné")}</span><small>Toucher pour ouvrir le dossier ▾</small></summary>
+      <div class="fiche-details">
+        <p><strong>Nom :</strong> ${escapeHTML(c.nom || "—")}</p>
+        <p><strong>Téléphone :</strong> ${escapeHTML(c.telephone || "Non renseigné")}</p>
+        <p><strong>Adresse :</strong> ${escapeHTML(c.adresse || "Non renseignée")}</p>
+        <small>Enregistré le : ${escapeHTML(dateTexte(c.dateCreation))}</small>
+        <button type="button" data-delete-client="${escapeHTML(c.id)}">Supprimer ce client</button>
       </div>
-    `).join("")
-    : "<p>Aucun client trouvé. Vérifiez le nom, le numéro ou l'adresse recherchés.</p>";
-
+    </details>`).join("") : "<p>Aucun client trouvé.</p>";
   remplirSelectClients();
 }
 
@@ -1316,28 +1303,23 @@ function filtrerClientsPourDette() {
 /* 12. GESTION DES DETTES */
 
 function afficherDettes() {
-  const recherche = $("recherche-dettes")?.value || "";
-  const resultat = dettes.filter(d => operationCorrespondRecherche(d, recherche));
-  $("liste-dettes").innerHTML = resultat.length
-    ? resultat.map(d => {
-      const client = clients.find(c => c.id === d.clientId);
-      const solde = Number(d.solde ?? d.montant ?? 0);
-
-      return `
-        <div class="item">
-          <strong>${escapeHTML(d.produit)}</strong>
-          <p>Client : ${escapeHTML(client?.nom || "Client inconnu")}</p>
-          <p>Motif : ${escapeHTML(d.motif || "")}</p>
-          <p>Montant initial : ${montant(d.montant)} ${escapeHTML(d.monnaie)}</p>
-          <p>Déjà payé : ${montant(d.montantPaye || 0)} ${escapeHTML(d.monnaie)}</p>
-          <p>Solde restant : <strong>${montant(solde)} ${escapeHTML(d.monnaie)}</strong></p>
-          <p>Statut : ${solde <= 0 ? "Payée" : "En cours"}</p>
-          <small>${dateTexte(d.dateCreation)}</small>
-        </div>
-      `;
-    }).join("")
-    : "<p>Aucune dette ne correspond à votre recherche.</p>";
-
+  const q = $("recherche-dettes")?.value || "";
+  const rows = dettes.filter(d => operationCorrespondRecherche(d,q));
+  $("liste-dettes").innerHTML = rows.length ? rows.map(d => {
+    const cl = clients.find(c => c.id === d.clientId), solde = Number(d.solde ?? d.montant ?? 0);
+    return `<details class="fiche-ligne">
+      <summary class="ligne-resume"><strong>${escapeHTML(d.produit || "Crédit")}</strong><span>${escapeHTML(cl?.nom || "Client inconnu")} · Reste : ${montant(solde)} ${escapeHTML(d.monnaie || "FC")}</span><small>Toucher pour ouvrir le dossier ▾</small></summary>
+      <div class="fiche-details">
+        <p><strong>Client :</strong> ${escapeHTML(cl?.nom || "Client inconnu")}</p>
+        <p><strong>Téléphone :</strong> ${escapeHTML(cl?.telephone || "Non renseigné")}</p>
+        <p><strong>Motif :</strong> ${escapeHTML(d.motif || "—")}</p>
+        <p><strong>Montant initial :</strong> ${montant(d.montant)} ${escapeHTML(d.monnaie || "FC")}</p>
+        <p><strong>Déjà payé :</strong> ${montant(d.montantPaye || 0)} ${escapeHTML(d.monnaie || "FC")}</p>
+        <p><strong>Solde :</strong> ${montant(solde)} ${escapeHTML(d.monnaie || "FC")}</p>
+        <p><strong>Statut :</strong> ${solde <= 0 ? "Payée" : "En cours"}</p>
+        <small>${escapeHTML(dateTexte(d.dateCreation))}</small>
+      </div></details>`;
+  }).join("") : "<p>Aucune dette trouvée.</p>";
   remplirSelectClients();
 }
 
@@ -1525,24 +1507,19 @@ function afficherApercuRemboursement() {
 
 function afficherRemboursements() {
   afficherDossiersPourRemboursement();
-
-  const recherche = $("recherche-remboursements")?.value || "";
-  const resultat = remboursements.filter(r => operationCorrespondRecherche(r, recherche));
-  $("liste-remboursements").innerHTML = resultat.length
-    ? resultat.map(r => {
-      const client = clients.find(c => c.id === r.clientId);
-      return `
-        <div class="item">
-          <strong>${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")}</strong>
-          <p>Client : ${escapeHTML(client?.nom || "Client inconnu")}</p>
-          <p>Téléphone : ${escapeHTML(client?.telephone || "Non renseigné")}</p>
-          <p>Crédit : ${escapeHTML(r.produit || "")}</p>
-          <small>${dateTexte(r.dateCreation)}</small>
-        </div>
-      `;
-    }).join("")
-    : "<p>Aucun remboursement ne correspond à votre recherche.</p>";
-
+  const q = $("recherche-remboursements")?.value || "";
+  const rows = remboursements.filter(r => operationCorrespondRecherche(r,q));
+  $("liste-remboursements").innerHTML = rows.length ? rows.map(r => {
+    const cl = clients.find(c => c.id === r.clientId);
+    return `<details class="fiche-ligne">
+      <summary class="ligne-resume"><strong>${escapeHTML(cl?.nom || "Client inconnu")}</strong><span>${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")} · ${escapeHTML(r.produit || "Crédit")}</span><small>Toucher pour voir le paiement ▾</small></summary>
+      <div class="fiche-details">
+        <p><strong>Téléphone :</strong> ${escapeHTML(cl?.telephone || "Non renseigné")}</p>
+        <p><strong>Crédit :</strong> ${escapeHTML(r.produit || "—")}</p>
+        <p><strong>Montant reçu :</strong> ${montant(r.montant)} ${escapeHTML(r.monnaie || "FC")}</p>
+        <small>Enregistré le : ${escapeHTML(dateTexte(r.dateCreation))}</small>
+      </div></details>`;
+  }).join("") : "<p>Aucun remboursement trouvé.</p>";
   actualiserDettesRemboursement();
   afficherApercuRemboursement();
 }
