@@ -905,54 +905,52 @@ async function chargerCommercants() {
 
 async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   const action = accepter ? "valider" : "refuser";
-
   if (!confirm("Voulez-vous vraiment " + action + " cette demande ?")) return;
-
   bouton.disabled = true;
-
   try {
-    const demandeRef = doc(
-      db, "commercants", uid, "demandesAbonnement", demandeId
-    );
-
+    const commerceRef = doc(db, "commercants", uid);
+    const demandeRef = doc(db, "commercants", uid, "demandesAbonnement", demandeId);
     if (accepter) {
       const duree = Number(demande.duree);
-      const dureesAutorisees = [2, 7, 15, 30, 60];
-
-      if (!dureesAutorisees.includes(duree)) {
-        throw new Error("Durée de demande invalide.");
-      }
-
-      // Le début est horodaté par Firebase, jamais par l'horloge du téléphone.
-      // L'application calcule la fin à partir de cet horodatage et des jours achetés.
-      await updateDoc(doc(db, "commercants", uid), {
-        statut: "actif",
-        debutAbonnementTimestamp: serverTimestamp(),
-        dureeAbonnementJours: duree,
-        dateAnnulationAbonnement: null,
-        motifAnnulationAbonnement: null
+      if (![2, 7, 15, 30, 60].includes(duree)) throw new Error("Durée de demande invalide.");
+      const [commerceSnap, demandesSnap] = await Promise.all([
+        getDoc(commerceRef),
+        getDocs(collection(db, "commercants", uid, "demandesAbonnement"))
+      ]);
+      if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
+      const commerce = commerceSnap.data();
+      const maintenant = Date.now();
+      const creation = dateValeur(commerce.dateCreation);
+      const finEssai = creation ? creation + 3 * 86400000 : maintenant;
+      let finPrecedente = Math.max(maintenant, finEssai);
+      demandesSnap.docs.forEach(x => {
+        if (x.id === demandeId || x.data().status !== "approuve") return;
+        const fin = dateValeur(x.data().dateExpirationPrevue);
+        if (fin > finPrecedente) finPrecedente = fin;
       });
-
+      const debut = new Date(finPrecedente);
+      const fin = new Date(debut.getTime() + duree * 86400000);
       await updateDoc(demandeRef, {
         status: "approuve",
-        dateValidation: serverTimestamp()
+        dateValidation: serverTimestamp(),
+        dateActivationPrevue: Timestamp.fromDate(debut),
+        dateExpirationPrevue: Timestamp.fromDate(fin)
       });
-
-      alert(
-        "Paiement validé. Abonnement activé pour " + duree +
-        " jours à partir de l'heure officielle de Firebase."
-      );
+      if (debut.getTime() <= maintenant) {
+        await updateDoc(commerceRef, {
+          statut: "actif",
+          demandeAbonnementActiveId: demandeId,
+          debutAbonnementTimestamp: Timestamp.fromDate(debut),
+          finAbonnementTimestamp: Timestamp.fromDate(fin),
+          dureeAbonnementJours: duree
+        });
+      }
+      alert("Paiement validé. Cet abonnement est ajouté à la file et commencera le " + debut.toLocaleString("fr-FR") + ". Il ne remplacera aucun abonnement précédent.");
     } else {
-      await updateDoc(demandeRef, {
-        status: "refuse",
-        dateRefus: serverTimestamp()
-      });
-
-      alert("Demande refusée.");
+      await updateDoc(demandeRef, { status: "refuse", dateRefus: serverTimestamp() });
+      alert("Demande refusée. Elle restera visible 7 jours chez le commerçant et ne bloquera jamais les abonnements validés suivants.");
     }
-
     await chargerCommercants();
-
   } catch (error) {
     alert(expliquerErreur(error));
     bouton.disabled = false;
