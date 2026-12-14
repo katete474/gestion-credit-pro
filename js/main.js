@@ -165,6 +165,36 @@ function dateValeur(value) {
   return date.getTime() || 0;
 }
 
+
+/* Impression indépendante de chaque rubrique */
+function imprimerTableauRubrique(titre, entetes, lignes) {
+  const fenetre = window.open("", "_blank");
+  if (!fenetre) { alert("Autorisez les fenêtres pop-up pour imprimer ou enregistrer le PDF."); return; }
+  const th = entetes.map(x => "<th>" + escapeHTML(x) + "</th>").join("");
+  const tbody = lignes.length ? lignes.map(l => "<tr>" + l.map(v => "<td>" + escapeHTML(v ?? "—") + "</td>").join("") + "</tr>").join("") : "<tr><td colspan='" + entetes.length + "'>Aucun enregistrement</td></tr>";
+  fenetre.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>" + escapeHTML(titre) + "</title><style>body{font-family:Arial,sans-serif;padding:22px;color:#172b45}h1{color:#123c69}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #aaa;padding:8px;text-align:left;font-size:12px}th{background:#edf2f7}p{color:#555}@media print{body{padding:0}}</style></head><body><h1>GESTION CRÉDIT PRO</h1><h2>" + escapeHTML(titre) + "</h2><p>Commerce : " + escapeHTML(commerce?.nom || "Mon commerce") + "</p><p>Imprimé le : " + escapeHTML(new Date().toLocaleString("fr-FR")) + "</p><p>Nombre d'enregistrements : " + lignes.length + "</p><table><thead><tr>" + th + "</tr></thead><tbody>" + tbody + "</tbody></table></body></html>");
+  fenetre.document.close(); fenetre.focus(); fenetre.print();
+}
+function imprimerClients() {
+  const q=$("recherche-client")?.value||"", nq=normaliserRecherche(q), digits=normaliserTelephone(q);
+  const rows=clients.filter(c=>{const t=normaliserRecherche([c.nom,c.telephone,c.adresse].join(" "));return !nq||t.includes(nq)||(digits&&normaliserTelephone(c.telephone).includes(digits));});
+  imprimerTableauRubrique("Liste des clients",["Nom","Téléphone","Adresse","Date d'inscription"],rows.map(c=>[c.nom,c.telephone,c.adresse,dateTexte(c.dateCreation)]));
+}
+function imprimerDettes() {
+  const q=$("recherche-dettes")?.value||"", rows=dettes.filter(d=>operationCorrespondRecherche(d,q));
+  imprimerTableauRubrique("Liste des dettes",["Client","Téléphone","Produit","Motif","Montant initial","Déjà payé","Solde","Monnaie","Statut","Date"],rows.map(d=>{const c=clients.find(x=>x.id===d.clientId),solde=Number(d.solde??d.montant??0);return[c?.nom,c?.telephone,d.produit,d.motif,montant(d.montant),montant(d.montantPaye||0),montant(solde),d.monnaie||"FC",solde<=0?"Payée":"En cours",dateTexte(d.dateCreation)];}));
+}
+function imprimerRemboursements() {
+  const q=$("recherche-remboursements")?.value||"", rows=remboursements.filter(r=>operationCorrespondRecherche(r,q));
+  imprimerTableauRubrique("Historique des remboursements",["Client","Téléphone","Produit / crédit","Montant reçu","Monnaie","Date"],rows.map(r=>{const c=clients.find(x=>x.id===r.clientId);return[c?.nom,c?.telephone,r.produit,montant(r.montant),r.monnaie||"FC",dateTexte(r.dateCreation)];}));
+}
+function imprimerDemandesAbonnement() {
+  imprimerTableauRubrique("Demandes d'abonnement",["Durée","Montant","Opérateur","Référence","Statut","Date"],demandes.map(d=>[d.duree+" jours",montant(d.montant)+" FC",d.operateur,d.reference,d.status||"en_attente",dateTexte(d.dateCreation)]));
+}
+function imprimerTableauBord() {
+  imprimerTableauRubrique("Résumé du commerce",["Indicateur","Nombre"],[["Clients",clients.length],["Dettes en cours",dettes.filter(d=>Number(d.solde??d.montant??0)>0).length],["Remboursements",remboursements.length],["Demandes d'abonnement",demandes.length]]);
+}
+
 function collectionCommerce(nom) {
   return collection(db, "commercants", uid, nom);
 }
@@ -1871,6 +1901,12 @@ function connecterEvenements() {
   $("historique-periode")?.addEventListener("change", afficherHistorique);
   $("historique-date")?.addEventListener("change", afficherHistorique);
   $("btn-imprimer-inventaire")?.addEventListener("click", imprimerInventaire);
+  $("btn-imprimer-clients")?.addEventListener("click", imprimerClients);
+  $("btn-imprimer-dettes")?.addEventListener("click", imprimerDettes);
+  $("btn-imprimer-remboursements")?.addEventListener("click", imprimerRemboursements);
+  $("btn-imprimer-demandes")?.addEventListener("click", imprimerDemandesAbonnement);
+  $("btn-imprimer-tableau")?.addEventListener("click", imprimerTableauBord);
+
 
   $("abonnement-operateur").addEventListener(
     "change",
