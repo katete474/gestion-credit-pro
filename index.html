@@ -142,6 +142,7 @@
     <section id="panel-dettes" hidden>
       <h2>Produits à crédit</h2>
       <button id="btn-ajouter-dette">+ Ajouter produit</button>
+      <label for="recherche-dettes">Rechercher une dette</label><input id="recherche-dettes" type="search" placeholder="Produit, client, téléphone ou motif...">
       <form id="form-dette" hidden>
         <h3>Nouvelle dette</h3>
         <label for="dette-recherche-client">Rechercher un client</label>
@@ -215,7 +216,7 @@
         <p id="vente-total-apercu"><strong>Total : 0</strong></p>
         <button type="submit">Enregistrer la vente</button><button id="btn-annuler-vente" type="button">Annuler</button>
       </form>
-      <h3>Rapport des ventes</h3>
+      <h3>Ventes enregistrées</h3><label for="recherche-ventes">Rechercher une vente</label><input id="recherche-ventes" type="search" placeholder="Client ou produit..."><h3>Rapport des ventes</h3>
       <label>Période</label><select id="ventes-periode"><option value="jour">Journalière</option><option value="semaine">Hebdomadaire</option><option value="mois">Mensuelle</option><option value="annee">Annuelle</option></select>
       <label>Date de référence</label><input id="ventes-date" type="date">
       <button id="btn-imprimer-ventes" type="button">Imprimer / Enregistrer en PDF</button>
@@ -322,7 +323,7 @@
 })();
 </script>
 
-<script type="module" src="js/main.js?v=26"></script>
+<script type="module" src="js/main.js?v=27"></script>
 
 <script>
 /* Accès discret administrateur : 5 appuis rapides n'importe où */
