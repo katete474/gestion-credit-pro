@@ -104,6 +104,23 @@
       padding: 15px;
       margin: 18px 0;
     }
+    .subscription-panel {
+      border: 1px solid #d6e0eb;
+      background: #fbfcfe;
+      border-radius: 10px;
+      padding: 15px;
+      margin: 18px 0;
+    }
+    .subscription-panel h2 { color: #123c69; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    .subscription-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    .subscription-table th, .subscription-table td { padding: 10px; border-bottom: 1px solid #e3e8ef; text-align: left; vertical-align: middle; }
+    .subscription-table th { background: #eef3f8; color: #123c69; }
+    .subscription-table button { width: auto; min-width: 105px; padding: 9px 12px; margin: 2px; }
+    .subscription-detail-row td { background: #f8fafc; white-space: normal; }
+    .status-pending { color: #9a6700; font-weight: bold; }
+    .status-approved { color: #16834a; font-weight: bold; }
+    .status-rejected, .status-cancelled { color: #b42318; font-weight: bold; }
     .cleanup-panel h2 { color: #b42318; }
     .cleanup-panel input[type="checkbox"] {
       width: 24px;
@@ -175,6 +192,19 @@
     <div id="merchantStats" class="stats-grid">
       Chargement...
     </div>
+
+    <section class="subscription-panel">
+      <h2>Gestion des demandes d'abonnement</h2>
+      <p class="muted">Toutes les demandes de tous les commerçants, réunies dans un seul tableau. Touchez « Voir / gérer » pour consulter la preuve et décider.</p>
+      <div id="subscriptionStats" class="stats-grid"></div>
+      <div class="table-wrap">
+        <table class="subscription-table">
+          <thead><tr><th>Commerçant</th><th>Formule</th><th>Montant</th><th>Statut</th><th>Date</th><th>Action</th></tr></thead>
+          <tbody id="subscriptionRequestRows"><tr><td colspan="6">Chargement des demandes...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="subscriptionRequestDetails" class="item hidden"></div>
+    </section>
 
     <h2>Liste de tous les commerçants</h2>
 
