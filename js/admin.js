@@ -833,7 +833,9 @@ async function chargerCommercants() {
               <p><strong>Référence :</strong> ${securiser(demande.reference)}</p>
               <p><strong>Preuve :</strong> ${securiser(demande.preuve || "Non fournie")}</p>
               <p><strong>Statut :</strong> ${securiser(statut)}</p>
-              <p><strong>Date :</strong> ${securiser(dateTexte(demande.dateCreation))}</p>
+              <p><strong>Date de demande :</strong> ${securiser(dateTexte(demande.dateCreation))}</p>
+              ${demande.dateActivationPrevue ? `<p><strong>Activation prévue :</strong> ${securiser(dateTexte(demande.dateActivationPrevue))}</p>` : ""}
+              ${demande.dateExpirationPrevue ? `<p><strong>Expiration prévue :</strong> ${securiser(dateTexte(demande.dateExpirationPrevue))}</p>` : ""}
               <div class="actions"></div>
             `;
 
