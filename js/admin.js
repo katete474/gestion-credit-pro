@@ -476,6 +476,33 @@ function analyserCommerce(commerce) {
   return { essai, abonnementActif, suspendu, expire, recent };
 }
 
+function ouvrirDossierCommercantDepuisAbonnement(uid) {
+  const item = merchantsCache.find(x => x.uid === uid);
+  if (!item) {
+    alert("Le dossier de ce commerçant n'est pas disponible. Actualisez les données puis réessayez.");
+    return;
+  }
+
+  if (merchantSearch) merchantSearch.value = "";
+  if (merchantFilter) merchantFilter.value = "all";
+  afficherCommercantsFiltres();
+
+  const detail = item.element.querySelector(".merchant-detail");
+  const zone = item.element.querySelector(".merchant-operations");
+  if (!detail || !zone) {
+    alert("Impossible d'ouvrir le dossier de ce commerçant.");
+    return;
+  }
+
+  detail.open = true;
+  item.element.scrollIntoView({ behavior: "smooth", block: "center" });
+
+  if (!detail.dataset.loaded) {
+    detail.dataset.loaded = "loading";
+    chargerDossierCommercant(uid, item.commerce, zone, detail);
+  }
+}
+
 function afficherDemandesGlobales() {
   if (!subscriptionRequestRows) return;
   const toutes = [];
@@ -543,7 +570,7 @@ function afficherDemandesGlobales() {
       statut === "refuse" ? "status-rejected" :
       statut === "annule" ? "status-cancelled" : "";
     return "<tr>" +
-      "<td><strong>" + securiser(x.commerce.nom || "Commerce sans nom") + "</strong><br><small>" + securiser(x.commerce.telephone || "Téléphone non renseigné") + "</small><br><small>ID : " + securiser(x.commerce.identifiant || "—") + "</small></td>" +
+      "<td><button type='button' class='secondary' data-open-merchant='" + securiser(x.uid) + "'>" + securiser(x.commerce.nom || "Commerce sans nom") + "</button><br><small>" + securiser(x.commerce.telephone || "Téléphone non renseigné") + "</small><br><small>ID : " + securiser(x.commerce.identifiant || "—") + "</small></td>" +
       "<td>" + securiser(d.duree || "—") + " jours</td>" +
       "<td>" + securiser(d.montant || 0) + " FC</td>" +
       "<td class='" + classe + "'>" + securiser(libelle) + "</td>" +
@@ -551,6 +578,10 @@ function afficherDemandesGlobales() {
       "<td><button type='button' class='secondary' data-view-request='" + i + "'>Voir / gérer</button></td>" +
       "</tr>";
   }).join("");
+
+  subscriptionRequestRows.querySelectorAll("[data-open-merchant]").forEach(btn => {
+    btn.addEventListener("click", () => ouvrirDossierCommercantDepuisAbonnement(btn.dataset.openMerchant));
+  });
 
   subscriptionRequestRows.querySelectorAll("[data-view-request]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -574,6 +605,13 @@ function afficherDemandesGlobales() {
         "<p><b>Statut :</b> " + securiser(statut) + "</p>" +
         "<div class='request-detail-actions'></div>";
       const actions = subscriptionRequestDetails.querySelector(".request-detail-actions");
+      const ouvrirDossier = document.createElement("button");
+      ouvrirDossier.type = "button";
+      ouvrirDossier.className = "secondary";
+      ouvrirDossier.textContent = "Ouvrir le dossier complet du commerçant";
+      ouvrirDossier.addEventListener("click", () => ouvrirDossierCommercantDepuisAbonnement(x.uid));
+      actions.appendChild(ouvrirDossier);
+
       if (statut === "en_attente") {
         const ok = document.createElement("button");
         ok.className = "approve";
