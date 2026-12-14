@@ -380,9 +380,9 @@ async function creerCompteCommercant(event) {
   message("auth-message", "Préparation de votre identifiant...");
 
   try {
-    const ancienCompteAnonyme = auth.currentUser?.isAnonymous
-      ? auth.currentUser
-      : null;
+    // Un compte commerçant doit être créé directement avec identifiant + PIN.
+    // Aucun compte anonyme ou session temporaire ne peut être converti en commerce.
+    const ancienCompteAnonyme = null;
 
     let compteCree = false;
 
@@ -427,12 +427,7 @@ async function creerCompteCommercant(event) {
       try {
         let resultat;
 
-        if (ancienCompteAnonyme) {
-          const credential = EmailAuthProvider.credential(email, pin);
-          resultat = await linkWithCredential(ancienCompteAnonyme, credential);
-        } else {
-          resultat = await createUserWithEmailAndPassword(auth, email, pin);
-        }
+        resultat = await createUserWithEmailAndPassword(auth, email, pin);
 
         uid = resultat.user.uid;
         identifiantCompte = identifiant;
@@ -776,8 +771,16 @@ async function ouvrirCommerce(identifiant = identifiantCompte) {
   try {
     const utilisateur = auth.currentUser;
 
-    if (!utilisateur || utilisateur.isAnonymous) {
-      afficherAuth("login", "Veuillez vous connecter pour accéder à votre commerce.", true);
+    if (
+      !utilisateur ||
+      utilisateur.isAnonymous ||
+      !utilisateur.providerData?.some(fournisseur => fournisseur.providerId === "password") ||
+      !utilisateur.email?.endsWith("@" + DOMAINE_CONNEXION) ||
+      !/^GCP-\\d{6}$/.test(identifiant || identifiantCompte)
+    ) {
+      commerce = null;
+      uid = null;
+      afficherAuth("login", "Accès refusé : créez d'abord un compte commerçant ou connectez-vous avec votre identifiant et votre PIN.", true);
       return;
     }
 
@@ -855,9 +858,16 @@ async function creerCommerce(event) {
 
   const utilisateur = auth.currentUser;
 
-  if (!utilisateur || utilisateur.isAnonymous) {
-    alert("Votre session n'est pas valide. Veuillez vous reconnecter.");
-    afficherAuth("login");
+  if (
+    !utilisateur ||
+    utilisateur.isAnonymous ||
+    utilisateur.uid !== uid ||
+    !utilisateur.providerData?.some(fournisseur => fournisseur.providerId === "password") ||
+    !utilisateur.email?.endsWith("@" + DOMAINE_CONNEXION) ||
+    !/^GCP-\\d{6}$/.test(identifiantCompte)
+  ) {
+    alert("Création refusée : vous devez d'abord créer un compte commerçant ou vous connecter avec votre identifiant et votre PIN.");
+    afficherAuth("login", "Connexion obligatoire avant toute création de commerce.", true);
     return;
   }
 
@@ -2088,12 +2098,14 @@ async function demarrerApplication() {
         }
 
       } else if (utilisateur && utilisateur.isAnonymous) {
-        uid = utilisateur.uid;
-
-        afficherAuth(
-          "create",
-          "Un ancien espace anonyme est détecté sur cet appareil. Créez votre identifiant pour continuer."
-        );
+        // Refuser les anciennes sessions anonymes : elles ne donnent aucun droit.
+        uid = null;
+        commerce = null;
+        try { await signOut(auth); } catch (erreur) {
+          console.warn("Fermeture de l'ancienne session anonyme impossible :", erreur);
+        }
+        identifiantCompte = "";
+        afficherAuth("login", "Ancienne session temporaire refusée. Créez un compte commerçant ou connectez-vous avec votre identifiant et votre PIN.", true);
 
       } else {
         uid = null;
