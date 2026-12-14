@@ -135,3 +135,18 @@ th{color:var(--navy);background:#f3f6fb}
 #mes-demandes { display:none !important; }
 .fiche-client-simple { margin:10px 0; }
 .fiche-client-simple button { background:#e94b4b; box-shadow:none; }
+
+
+/* Listes compactes : chaque ligne ouvre le dossier complet au toucher. */
+.fiche-ligne{display:block;margin:9px 0;border:1px solid #dfe7f1;border-radius:11px;background:#fff;overflow:hidden}
+.fiche-ligne>.ligne-resume{list-style:none;display:flex;flex-direction:column;gap:3px;padding:12px 14px;cursor:pointer;background:#f9fbfe}
+.fiche-ligne>.ligne-resume::-webkit-details-marker{display:none}
+.ligne-resume strong{font-size:15px;color:var(--navy)}
+.ligne-resume span{font-size:13px;color:#52647d;overflow-wrap:anywhere}
+.ligne-resume small{font-size:11px;color:var(--blue);font-weight:700}
+.fiche-details{padding:12px 14px;border-top:1px solid var(--line)}
+.fiche-details p{margin:5px 0}
+#liste-clients,#liste-dettes,#liste-remboursements,#mes-demandes{display:block!important}
+#panel-remboursements>h3:last-of-type,#panel-abonnement>h3:last-of-type{display:block!important}
+#panel-ventes>h3,#panel-ventes>label,#ventes-periode,#ventes-date,#btn-imprimer-ventes,#rapport-ventes{display:block!important}
+@media(min-width:900px){#liste-clients,#liste-dettes,#liste-remboursements,#mes-demandes{display:block!important}}
