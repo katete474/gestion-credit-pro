@@ -48,6 +48,9 @@ const savePaymentBtn = $("savePaymentBtn");
 const paymentMessage = $("paymentMessage");
 
 const merchantStats = $("merchantStats");
+const subscriptionStats = $("subscriptionStats");
+const subscriptionRequestRows = $("subscriptionRequestRows");
+const subscriptionRequestDetails = $("subscriptionRequestDetails");
 const merchantSearch = $("merchantSearch");
 const merchantFilter = $("merchantFilter");
 
@@ -472,6 +475,104 @@ function analyserCommerce(commerce) {
   return { essai, abonnementActif, suspendu, expire, recent };
 }
 
+function afficherDemandesGlobales() {
+  if (!subscriptionRequestRows) return;
+  const toutes = [];
+  merchantsCache.forEach(item => {
+    (demandesCache[item.uid] || []).forEach(d => {
+      toutes.push({ uid: item.uid, commerce: item.commerce, id: d.id, data: d.data || {} });
+    });
+  });
+  toutes.sort((a, b) => dateValeur(b.data.dateCreation) - dateValeur(a.data.dateCreation));
+
+  const compte = { attente: 0, approuve: 0, refuse: 0, annule: 0 };
+  toutes.forEach(x => {
+    const s = x.data.status || "en_attente";
+    if (s === "en_attente") compte.attente++;
+    else if (s === "approuve") compte.approuve++;
+    else if (s === "refuse") compte.refuse++;
+    else if (s === "annule") compte.annule++;
+  });
+  if (subscriptionStats) {
+    subscriptionStats.innerHTML =
+      "<div class='stat-card'><span>En attente</span><strong>" + compte.attente + "</strong></div>" +
+      "<div class='stat-card'><span>Validées</span><strong>" + compte.approuve + "</strong></div>" +
+      "<div class='stat-card'><span>Refusées</span><strong>" + compte.refuse + "</strong></div>" +
+      "<div class='stat-card'><span>Annulées</span><strong>" + compte.annule + "</strong></div>";
+  }
+  if (!toutes.length) {
+    subscriptionRequestRows.innerHTML = "<tr><td colspan='6'>Aucune demande d'abonnement enregistrée.</td></tr>";
+    if (subscriptionRequestDetails) subscriptionRequestDetails.classList.add("hidden");
+    return;
+  }
+
+  subscriptionRequestRows.innerHTML = toutes.map((x, i) => {
+    const d = x.data;
+    const statut = d.status || "en_attente";
+    const libelle = statut === "en_attente" ? "En attente" :
+      statut === "approuve" ? "Validée" :
+      statut === "refuse" ? "Refusée" :
+      statut === "annule" ? "Annulée" : statut;
+    const classe = statut === "en_attente" ? "status-pending" :
+      statut === "approuve" ? "status-approved" :
+      statut === "refuse" ? "status-rejected" :
+      statut === "annule" ? "status-cancelled" : "";
+    return "<tr>" +
+      "<td><strong>" + securiser(x.commerce.nom || "Commerce sans nom") + "</strong><br><small>" + securiser(x.commerce.telephone || "Téléphone non renseigné") + "</small></td>" +
+      "<td>" + securiser(d.duree || "—") + " jours</td>" +
+      "<td>" + securiser(d.montant || 0) + " FC</td>" +
+      "<td class='" + classe + "'>" + securiser(libelle) + "</td>" +
+      "<td>" + securiser(dateTexte(d.dateCreation)) + "</td>" +
+      "<td><button type='button' class='secondary' data-view-request='" + i + "'>Voir / gérer</button></td>" +
+      "</tr>";
+  }).join("");
+
+  subscriptionRequestRows.querySelectorAll("[data-view-request]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const x = toutes[Number(btn.dataset.viewRequest)];
+      if (!x || !subscriptionRequestDetails) return;
+      const d = x.data;
+      const statut = d.status || "en_attente";
+      subscriptionRequestDetails.classList.remove("hidden");
+      subscriptionRequestDetails.innerHTML =
+        "<h3>Demande de " + securiser(x.commerce.nom || "Commerce sans nom") + "</h3>" +
+        "<p><b>Téléphone :</b> " + securiser(x.commerce.telephone || "—") + "</p>" +
+        "<p><b>Identifiant commerçant :</b> " + securiser(x.commerce.identifiant || "—") + "</p>" +
+        "<p><b>UID :</b> " + securiser(x.uid) + "</p>" +
+        "<p><b>Formule :</b> " + securiser(d.duree || "—") + " jours — <b>Montant :</b> " + securiser(d.montant || 0) + " FC</p>" +
+        "<p><b>Opérateur :</b> " + securiser(d.operateur || "—") + "</p>" +
+        "<p><b>Référence de paiement :</b> " + securiser(d.reference || "—") + "</p>" +
+        "<p><b>Preuve / lien :</b> " + (d.preuve ? "<a href='" + securiser(d.preuve) + "' target='_blank' rel='noopener'>Ouvrir la preuve</a>" : "Non fournie") + "</p>" +
+        "<p><b>Date de demande :</b> " + securiser(dateTexte(d.dateCreation)) + "</p>" +
+        (d.dateActivationPrevue ? "<p><b>Activation prévue :</b> " + securiser(dateTexte(d.dateActivationPrevue)) + "</p>" : "") +
+        (d.dateExpirationPrevue ? "<p><b>Expiration prévue :</b> " + securiser(dateTexte(d.dateExpirationPrevue)) + "</p>" : "") +
+        "<p><b>Statut :</b> " + securiser(statut) + "</p>" +
+        "<div class='request-detail-actions'></div>";
+      const actions = subscriptionRequestDetails.querySelector(".request-detail-actions");
+      if (statut === "en_attente") {
+        const ok = document.createElement("button");
+        ok.className = "approve";
+        ok.textContent = "Valider et activer / programmer";
+        ok.onclick = () => traiterDemande(x.uid, x.id, d, true, ok);
+        const no = document.createElement("button");
+        no.className = "reject";
+        no.textContent = "Refuser la demande";
+        no.onclick = () => traiterDemande(x.uid, x.id, d, false, no);
+        actions.append(ok, no);
+      } else if (statut === "approuve") {
+        const cancel = document.createElement("button");
+        cancel.className = "reject";
+        cancel.textContent = "Annuler cet abonnement validé";
+        cancel.onclick = () => annulerDemandeAbonnement(x.uid, x.id, cancel);
+        actions.appendChild(cancel);
+      } else {
+        actions.textContent = "Aucune action disponible pour cette demande déjà " + (statut === "refuse" ? "refusée." : "annulée.");
+      }
+      subscriptionRequestDetails.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+}
+
 function afficherStatistiques() {
   if (!merchantStats) return;
 
@@ -790,6 +891,7 @@ async function chargerCommercants() {
 
     if (resultat.empty) {
       afficherStatistiques();
+      afficherDemandesGlobales();
       merchantList.textContent = "Aucun commerçant enregistré.";
       actualiserSelection();
       return;
@@ -998,6 +1100,7 @@ async function chargerCommercants() {
     }
 
     afficherStatistiques();
+    afficherDemandesGlobales();
     afficherCommercantsFiltres();
     actualiserSelection();
 
