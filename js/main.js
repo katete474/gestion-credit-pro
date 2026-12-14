@@ -826,6 +826,7 @@ async function ouvrirCommerce(identifiant = identifiantCompte) {
     }
 
     commerce = resultat.data();
+    await synchroniserFileAbonnements();
 
     // Enregistrer l'identifiant GCP dans la fiche du commerce.
     if (identifiant && commerce.identifiant !== identifiant) {
@@ -1020,6 +1021,63 @@ async function envoyerDemandeAbonnement(event) {
   }
 }
 
+function dateDepuis(value) {
+  if (!value) return null;
+  const d = value.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+async function synchroniserFileAbonnements() {
+  if (!uid || !commerce) return;
+  const snap = await getDocs(collectionCommerce("demandesAbonnement"));
+  const maintenant = Date.now();
+  const approuves = snap.docs.map(x => ({ id: x.id, ...x.data() }))
+    .filter(x => x.status === "approuve" && dateDepuis(x.dateActivationPrevue) && dateDepuis(x.dateExpirationPrevue))
+    .sort((a, b) => dateDepuis(a.dateActivationPrevue) - dateDepuis(b.dateActivationPrevue));
+
+  const actif = approuves.find(x =>
+    maintenant >= dateDepuis(x.dateActivationPrevue).getTime() &&
+    maintenant < dateDepuis(x.dateExpirationPrevue).getTime()
+  );
+
+  if (actif) {
+    const debut = dateDepuis(actif.dateActivationPrevue);
+    const fin = dateDepuis(actif.dateExpirationPrevue);
+    commerce = {
+      ...commerce,
+      statut: "actif",
+      demandeAbonnementActiveId: actif.id,
+      debutAbonnementTimestamp: debut,
+      finAbonnementTimestamp: fin,
+      dureeAbonnementJours: Number(actif.duree)
+    };
+    // Le règlement Firestore autorise cette synchronisation uniquement
+    // si l'identifiant désigne une demande approuvée dont la période est en cours.
+    try {
+      await updateDoc(doc(db, "commercants", uid), {
+        statut: "actif",
+        demandeAbonnementActiveId: actif.id,
+        debutAbonnementTimestamp: debut,
+        finAbonnementTimestamp: fin,
+        dureeAbonnementJours: Number(actif.duree)
+      });
+    } catch (e) {
+      console.warn("Synchronisation du renouvellement à appliquer avec les règles Firestore mises à jour :", e);
+    }
+    return;
+  }
+
+  const creation = dateDepuis(commerce.dateCreation);
+  const finEssai = creation ? new Date(creation.getTime() + 3 * 86400000) : null;
+  if (finEssai && maintenant < finEssai.getTime()) {
+    commerce.statut = "essai";
+    commerce.finEssaiTimestamp = finEssai;
+    return;
+  }
+
+  commerce.statut = "expire";
+}
+
 async function chargerDemandes() {
   const resultat = await getDocs(
     collectionCommerce("demandesAbonnement")
@@ -1034,12 +1092,30 @@ async function chargerDemandes() {
     dateValeur(b.dateCreation) - dateValeur(a.dateCreation)
   );
 
-  $("mes-demandes").innerHTML = demandes.length
-    ? demandes.map(d => `<details class="fiche-ligne">
-        <summary class="ligne-resume"><strong>${d.duree} jours — ${montant(d.montant)} FC</strong><span>Statut : ${escapeHTML(d.status || "en_attente")}</span><small>Toucher pour voir le détail ▾</small></summary>
-        <div class="fiche-details"><p><strong>Opérateur :</strong> ${escapeHTML(d.operateur)}</p><p><strong>Référence :</strong> ${escapeHTML(d.reference)}</p><p><strong>Statut :</strong> ${escapeHTML(d.status || "en_attente")}</p><small>${escapeHTML(dateTexte(d.dateCreation))}</small></div>
-      </details>`).join("")
-    : "<p>Aucune demande d'abonnement.</p>";
+  const demandesVisibles = demandes.filter(d => {
+    if (d.status !== "refuse") return true;
+    const dateRefus = dateDepuis(d.dateRefus);
+    return !dateRefus || Date.now() - dateRefus.getTime() <= 7 * 86400000;
+  });
+
+  $("mes-demandes").innerHTML = demandesVisibles.length
+    ? demandesVisibles.map(d => {
+        const statut = d.status || "en_attente";
+        const actif = statut === "approuve" && dateDepuis(d.dateActivationPrevue) &&
+          Date.now() >= dateDepuis(d.dateActivationPrevue).getTime() &&
+          dateDepuis(d.dateExpirationPrevue) && Date.now() < dateDepuis(d.dateExpirationPrevue).getTime();
+        const couleur = statut === "refuse" ? "#c62828" : "#16803c";
+        const libelle = statut === "en_attente" ? "En attente de validation" :
+          statut === "refuse" ? "Rejeté" : actif ? "Actif" : "Validé — en attente de son tour";
+        return `<details class="fiche-ligne" style="border-left:4px solid ${couleur}">
+          <summary class="ligne-resume"><strong>${d.duree} jours — ${montant(d.montant)} FC</strong><span style="color:${couleur};font-weight:bold">${libelle}</span><small>Toucher pour voir le détail ▾</small></summary>
+          <div class="fiche-details"><p><strong>Opérateur :</strong> ${escapeHTML(d.operateur)}</p><p><strong>Référence :</strong> ${escapeHTML(d.reference)}</p><p><strong>Statut :</strong> ${escapeHTML(libelle)}</p>
+          ${d.dateActivationPrevue ? `<p>Activation prévue : ${escapeHTML(dateTexte(d.dateActivationPrevue))}</p>` : ""}
+          ${d.dateExpirationPrevue ? `<p>Expiration prévue : ${escapeHTML(dateTexte(d.dateExpirationPrevue))}</p>` : ""}
+          <small>Demande : ${escapeHTML(dateTexte(d.dateCreation))}</small></div>
+        </details>`;
+      }).join("")
+    : "<p>Aucune demande d'abonnement à afficher.</p>";
 }
 
 /* 8. NAVIGATION */
