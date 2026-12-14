@@ -1019,6 +1019,7 @@ async function chargerDonnees() {
     afficherDettes();
     afficherRemboursements();
     await initialiserVentes(uid);
+    await chargerDemandes();
     afficherHistorique();
     actualiserTableau();
 
