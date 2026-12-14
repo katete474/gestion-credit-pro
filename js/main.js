@@ -776,7 +776,7 @@ async function ouvrirCommerce(identifiant = identifiantCompte) {
       utilisateur.isAnonymous ||
       !utilisateur.providerData?.some(fournisseur => fournisseur.providerId === "password") ||
       !utilisateur.email?.endsWith("@" + DOMAINE_CONNEXION) ||
-      !/^GCP-\\d{6}$/.test(identifiant || identifiantCompte)
+      !/^GCP-\d{6}$/.test(identifiant || identifiantCompte)
     ) {
       commerce = null;
       uid = null;
@@ -864,7 +864,7 @@ async function creerCommerce(event) {
     utilisateur.uid !== uid ||
     !utilisateur.providerData?.some(fournisseur => fournisseur.providerId === "password") ||
     !utilisateur.email?.endsWith("@" + DOMAINE_CONNEXION) ||
-    !/^GCP-\\d{6}$/.test(identifiantCompte)
+    !/^GCP-\d{6}$/.test(identifiantCompte)
   ) {
     alert("Création refusée : vous devez d'abord créer un compte commerçant ou vous connecter avec votre identifiant et votre PIN.");
     afficherAuth("login", "Connexion obligatoire avant toute création de commerce.", true);
