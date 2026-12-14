@@ -127,3 +127,11 @@ th{color:var(--navy);background:#f3f6fb}
 #mes-demandes { display:none !important; }
 #panel-historique #liste-historique { margin-top:16px; }
 #panel-historique .item { break-inside:avoid; }
+
+/* Interface commerçant : les anciens mouvements se consultent uniquement dans Historique. */
+#liste-dettes,
+#liste-remboursements,
+#rapport-ventes,
+#mes-demandes { display:none !important; }
+.fiche-client-simple { margin:10px 0; }
+.fiche-client-simple button { background:#e94b4b; box-shadow:none; }
