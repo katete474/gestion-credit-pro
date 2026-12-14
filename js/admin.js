@@ -522,11 +522,11 @@ async function annulerDemandeAbonnement(uid, demandeId, bouton) {
     if (!cible || cible.data().status !== "approuve") {
       throw new Error("Cet abonnement n'est plus dans l'état validé.");
     }
+    if (!(await getDoc(commerceRef)).exists()) {
+      throw new Error("Dossier commerçant introuvable.");
+    }
 
-    const commerceSnap = await getDoc(commerceRef);
-    if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
     const maintenant = Date.now();
-
     await updateDoc(cible.ref, {
       status: "annule",
       dateAnnulation: serverTimestamp(),
@@ -539,21 +539,20 @@ async function annulerDemandeAbonnement(uid, demandeId, bouton) {
       .map(x => ({ id: x.id, ref: x.ref, data: x.data() }))
       .sort((a, b) => dateValeur(a.data.dateActivationPrevue) - dateValeur(b.data.dateActivationPrevue));
 
-    const abonnementActifConserve = restants.find(x => {
-      const debut = dateValeur(x.data.dateActivationPrevue);
-      const fin = dateValeur(x.data.dateExpirationPrevue);
-      return debut <= maintenant && fin > maintenant;
-    });
+    const actifConserve = restants.find(x =>
+      dateValeur(x.data.dateActivationPrevue) <= maintenant &&
+      dateValeur(x.data.dateExpirationPrevue) > maintenant
+    );
 
-    let curseur = abonnementActifConserve
-      ? dateValeur(abonnementActifConserve.data.dateExpirationPrevue)
+    let curseur = actifConserve
+      ? dateValeur(actifConserve.data.dateExpirationPrevue)
       : maintenant;
 
-    const ordonnes = abonnementActifConserve
-      ? [abonnementActifConserve, ...restants.filter(x => x.id !== abonnementActifConserve.id)]
+    const fileAReprogrammer = actifConserve
+      ? restants.filter(x => x.id !== actifConserve.id)
       : restants;
 
-    for (const element of ordonnes) {
+    for (const element of fileAReprogrammer) {
       const duree = Number(element.data.duree);
       if (![2, 7, 15, 30, 60].includes(duree)) continue;
       const debut = new Date(curseur);
@@ -562,21 +561,25 @@ async function annulerDemandeAbonnement(uid, demandeId, bouton) {
         dateActivationPrevue: Timestamp.fromDate(debut),
         dateExpirationPrevue: Timestamp.fromDate(fin)
       });
+      element.data.dateActivationPrevue = Timestamp.fromDate(debut);
+      element.data.dateExpirationPrevue = Timestamp.fromDate(fin);
       curseur = fin.getTime();
     }
 
-    if (ordonnees.length) {
-      const premier = ordonnes[0];
-      const debut = new Date(dateValeur(premier.data.dateActivationPrevue));
-      const duree = Number(premier.data.duree);
-      const fin = new Date(debut.getTime() + duree * 86400000);
-      const actifMaintenant = debut.getTime() <= maintenant && fin.getTime() > maintenant;
+    const actifMaintenant = actifConserve || restants.find(x =>
+      dateValeur(x.data.dateActivationPrevue) <= maintenant &&
+      dateValeur(x.data.dateExpirationPrevue) > maintenant
+    );
+
+    if (actifMaintenant) {
+      const debut = dateValeur(actifMaintenant.data.dateActivationPrevue);
+      const fin = dateValeur(actifMaintenant.data.dateExpirationPrevue);
       await updateDoc(commerceRef, {
-        statut: actifMaintenant ? "actif" : "expire",
-        demandeAbonnementActiveId: actifMaintenant ? premier.id : null,
-        debutAbonnementTimestamp: actifMaintenant ? Timestamp.fromDate(debut) : null,
-        finAbonnementTimestamp: actifMaintenant ? Timestamp.fromDate(fin) : null,
-        dureeAbonnementJours: actifMaintenant ? duree : null
+        statut: "actif",
+        demandeAbonnementActiveId: actifMaintenant.id,
+        debutAbonnementTimestamp: Timestamp.fromDate(new Date(debut)),
+        finAbonnementTimestamp: Timestamp.fromDate(new Date(fin)),
+        dureeAbonnementJours: Number(actifMaintenant.data.duree)
       });
     } else {
       await updateDoc(commerceRef, {
