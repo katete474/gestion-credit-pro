@@ -542,7 +542,7 @@ function afficherDemandesGlobales() {
         "<p><b>Formule :</b> " + securiser(d.duree || "—") + " jours — <b>Montant :</b> " + securiser(d.montant || 0) + " FC</p>" +
         "<p><b>Opérateur :</b> " + securiser(d.operateur || "—") + "</p>" +
         "<p><b>Référence de paiement :</b> " + securiser(d.reference || "—") + "</p>" +
-        "<p><b>Preuve / lien :</b> " + (d.preuve ? (/^https?:\\/\\//i.test(String(d.preuve)) ? "<a href='" + securiser(d.preuve) + "' target='_blank' rel='noopener'>Ouvrir la preuve</a>" : securiser(d.preuve)) : "Non fournie") + "</p>" +
+        "<p><b>Preuve / lien :</b> " + (d.preuve ? ((String(d.preuve).startsWith("https://") || String(d.preuve).startsWith("http://")) ? "<a href='" + securiser(d.preuve) + "' target='_blank' rel='noopener'>Ouvrir la preuve</a>" : securiser(d.preuve)) : "Non fournie") + "</p>" +
         "<p><b>Date de demande :</b> " + securiser(dateTexte(d.dateCreation)) + "</p>" +
         (d.dateActivationPrevue ? "<p><b>Activation prévue :</b> " + securiser(dateTexte(d.dateActivationPrevue)) + "</p>" : "") +
         (d.dateExpirationPrevue ? "<p><b>Expiration prévue :</b> " + securiser(dateTexte(d.dateExpirationPrevue)) + "</p>" : "") +
