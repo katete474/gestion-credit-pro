@@ -1,329 +1,115 @@
-
-/* =========================================
-   GESTION CRÉDIT PRO
-   Feuille de style principale
-   ========================================= */
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* GESTION CRÉDIT PRO — interface commerçant modernisée */
+:root {
+  --navy:#082b67;
+  --blue:#1264d8;
+  --green:#13a451;
+  --orange:#f28a18;
+  --purple:#7043d6;
+  --ink:#172b4d;
+  --muted:#66758b;
+  --surface:#ffffff;
+  --page:#f3f6fb;
+  --line:#e4eaf2;
 }
-
-body {
-  font-family: Arial, sans-serif;
-  background: #f1f4f8;
-  color: #263238;
-  line-height: 1.5;
-  padding-bottom: 30px;
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,Roboto,Arial,sans-serif;background:var(--page);color:var(--ink);line-height:1.5;padding-bottom:28px}
+header{background:linear-gradient(125deg,#082b67,#1264d8);color:#fff;text-align:left;padding:24px max(18px,calc((100% - 1180px)/2));position:relative;box-shadow:0 5px 18px #082b6726}
+header h1{font-size:clamp(21px,3vw,29px);font-weight:800;letter-spacing:.2px;margin-bottom:3px}
+header p{font-size:13px;opacity:.88}
+main{width:100%;max-width:1220px;margin:20px auto;padding:0 16px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 5px 22px rgba(24,49,83,.055)}
+section[hidden],form[hidden]{display:none!important}
+h2{color:var(--navy);font-size:21px;font-weight:800;margin-bottom:16px}
+h3{margin:17px 0 10px;color:var(--navy);font-size:16px}
+h4{color:var(--navy);margin:12px 0 7px}
+p{color:var(--muted)}
+label{display:block;font-weight:700;font-size:13px;color:#344563;margin:13px 0 6px}
+input,select{width:100%;min-height:47px;padding:12px 13px;border:1px solid #d5deea;border-radius:10px;background:#fff;color:var(--ink);font-size:15px;margin-bottom:10px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1264d81a}
+button{border:0;border-radius:10px;background:var(--blue);color:#fff;padding:12px 16px;font-size:14px;font-weight:750;cursor:pointer;margin:5px 3px;min-height:43px;box-shadow:0 3px 8px #1264d81c;transition:transform .15s,filter .15s}
+button:active{transform:scale(.98)}
+button:hover{filter:brightness(.96)}
+button:disabled{opacity:.55;cursor:not-allowed}
+form{margin-top:15px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(110deg,#edf4ff,#f7faff);border:1px solid #dce8f8;padding:16px 18px;border-radius:15px;margin-bottom:14px}
+#top-nom{color:var(--navy);font-size:19px;font-weight:800}
+#top-abonnement{font-size:12px;color:var(--green);font-weight:700;margin-top:3px}
+#btn-lock{background:#eaf0f7;color:#31445f;box-shadow:none;border:1px solid #dce4ef}
+nav{display:flex;gap:8px;overflow-x:auto;padding:7px 2px 14px;margin:0 0 14px;scrollbar-width:thin}
+nav button{flex:0 0 auto;white-space:nowrap;background:#edf2f9;color:#38516f;box-shadow:none;border:1px solid #e3eaf3;padding:11px 15px}
+nav button.active{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 4px 12px #082b6728}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.stats div{position:relative;overflow:hidden;border-radius:15px;padding:18px 16px;text-align:left;background:#eaf2ff;border:1px solid #dce8ff;min-height:98px}
+.stats div:nth-child(2){background:#fff3e8;border-color:#ffe2c5}
+.stats div:nth-child(3){background:#f1ebff;border-color:#e4d9ff}
+.stats span{display:block;font-size:13px;font-weight:700;color:#3f5878}
+.stats strong{display:block;color:var(--blue);font-size:27px;font-weight:850;margin-top:5px;line-height:1.2}
+.stats div:nth-child(2) strong{color:#df7810}
+.stats div:nth-child(3) strong{color:var(--purple)}
+.item{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:15px;margin:12px 0;background:#fff;overflow-wrap:anywhere;box-shadow:0 3px 12px rgba(30,55,90,.035)}
+.item strong{color:var(--navy)}
+.item p{font-size:14px;margin-top:5px}
+.item small{display:block;color:var(--muted);margin-top:8px}
+.item button{background:#e94b4b;box-shadow:none}
+#formules{background:#f2f6fc;padding:14px;border-radius:12px;border:1px solid var(--line)}
+#formules p{padding:8px;border-bottom:1px solid #e0e8f2;color:#344563}
+#pin-error{color:#c62828;margin-top:10px;font-size:14px}
+#pin-message{margin-top:8px}
+#view-auth,#view-pin,#view-setup{max-width:520px;margin:26px auto;padding:24px}
+#view-auth h2,#view-pin h2,#view-setup h2{text-align:center}
+#form-auth button[type=submit],#form-setup button[type=submit],#btn-pin{width:100%;margin:10px 0}
+#app-install-update{background:#f0f6ff;border:1px dashed #b8cdee;text-align:center}
+#btn-install-app{background:var(--navy)}
+#panel-dashboard>h2{display:flex;align-items:center;gap:8px}
+#panel-dashboard>h2:before{content:"";width:5px;height:23px;border-radius:5px;background:var(--blue)}
+#panel-dashboard>div[style*="background"]{border:1px solid #cdebd9!important;border-radius:14px!important}
+#panel-dashboard a[href*="wa.me"]{border-radius:10px!important}
+#panel-clients>button,#panel-dettes>button,#panel-ventes>button{background:var(--green)}
+#panel-remboursements button[type=submit],#panel-dettes button[type=submit],#panel-clients button[type=submit],#panel-ventes button[type=submit]{background:var(--blue)}
+#panel-abonnement form button[type=submit]{background:var(--green)}
+details{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+summary{font-weight:750;color:var(--navy);cursor:pointer}
+.vente-ligne{display:grid;grid-template-columns:minmax(0,2fr) minmax(70px,.8fr) minmax(100px,1fr);gap:7px;margin:8px 0}
+.vente-ligne input{min-width:0;margin-bottom:4px}
+#vente-total-apercu{background:#e9f8ef;padding:13px;border-radius:10px;margin:10px 0;border:1px solid #ccebd8}
+table{max-width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--navy);background:#f3f6fb}
+@media(min-width:900px){
+ main{max-width:1280px;padding:0 24px}
+ header{padding-top:27px;padding-bottom:27px}
+ nav{flex-wrap:wrap;overflow:visible}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stats div{padding:20px}
+ #liste-clients,#liste-dettes,#liste-remboursements,#liste-historique,#rapport-ventes,#mes-demandes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #liste-clients>.item,#liste-dettes>.item,#liste-remboursements>.item,#liste-historique>.item,#rapport-ventes>.item,#mes-demandes>.item{margin:0;min-width:0}
+ form{max-width:920px}
 }
-
-header {
-  background: #123c69;
-  color: white;
-  text-align: center;
-  padding: 25px 15px;
-  position: relative;
+@media(max-width:640px){
+ body{padding-bottom:20px}
+ main{margin:12px auto;padding:0 10px}
+ section{padding:15px;border-radius:15px;margin-bottom:13px}
+ header{padding:19px 15px}
+ header h1{font-size:21px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .stats div{min-height:90px;padding:13px 12px}
+ .stats div:first-child{grid-column:1/-1}
+ .stats strong{font-size:23px}
+ .stats span{font-size:12px}
+ nav{gap:6px;margin-left:-2px;margin-right:-2px}
+ nav button{padding:10px 12px;font-size:13px}
+ .topbar{padding:13px}
+ #top-nom{font-size:17px}
+ button{padding:11px 13px}
+ .vente-ligne{grid-template-columns:minmax(0,1fr) minmax(70px,.8fr)}
+ .vente-ligne .vente-produit{grid-column:1/-1}
+ #view-auth,#view-pin,#view-setup{margin:14px auto;padding:19px}
 }
-
-header h1 {
-  font-size: 23px;
-  margin-bottom: 5px;
-}
-
-header p {
-  font-size: 13px;
-  opacity: 0.9;
-}
-
-main {
-  width: 100%;
-  max-width: 900px;
-  margin: 20px auto;
-  padding: 12px;
-}
-
-section {
-  background: white;
-  border-radius: 12px;
-  padding: 18px;
-  margin-bottom: 18px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
-}
-
-section[hidden],
-form[hidden] {
-  display: none !important;
-}
-
-h2 {
-  color: #123c69;
-  font-size: 21px;
-  margin-bottom: 15px;
-}
-
-h3 {
-  margin: 15px 0 10px;
-  color: #234e70;
-}
-
-label {
-  display: block;
-  font-weight: bold;
-  margin: 12px 0 5px;
-}
-
-input,
-select {
-  width: 100%;
-  min-height: 45px;
-  padding: 11px;
-  border: 1px solid #ccd5df;
-  border-radius: 7px;
-  background: white;
-  font-size: 15px;
-  margin-bottom: 10px;
-}
-
-input:focus,
-select:focus {
-  outline: 2px solid #4c91d4;
-  border-color: #4c91d4;
-}
-
-button {
-  border: none;
-  border-radius: 7px;
-  background: #1769aa;
-  color: white;
-  padding: 12px 16px;
-  font-size: 14px;
-  font-weight: bold;
-  cursor: pointer;
-  margin: 5px 3px;
-}
-
-button:active {
-  transform: scale(0.98);
-}
-
-button:hover {
-  opacity: 0.9;
-}
-
-form {
-  margin-top: 15px;
-}
-
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  background: #eaf2fa;
-  padding: 14px;
-  border-radius: 9px;
-  margin-bottom: 15px;
-}
-
-#top-nom {
-  color: #123c69;
-  font-size: 18px;
-}
-
-#top-abonnement {
-  font-size: 12px;
-  color: #16803c;
-  margin-top: 4px;
-}
-
-#btn-lock {
-  background: #c62828;
-}
-
-nav {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 8px 0 14px;
-  margin-bottom: 12px;
-}
-
-nav button {
-  flex-shrink: 0;
-  white-space: nowrap;
-  background: #dce7f2;
-  color: #123c69;
-}
-
-nav button.active {
-  background: #123c69;
-  color: white;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.stats div {
-  background: #eaf2fa;
-  border-radius: 9px;
-  padding: 15px 8px;
-  text-align: center;
-}
-
-.stats span {
-  display: block;
-  font-size: 12px;
-}
-
-.stats strong {
-  display: block;
-  color: #123c69;
-  font-size: 24px;
-  margin-top: 5px;
-}
-
-.item {
-  border: 1px solid #e0e5eb;
-  border-left: 4px solid #1769aa;
-  border-radius: 8px;
-  padding: 13px;
-  margin: 12px 0;
-  background: #fff;
-  overflow-wrap: anywhere;
-}
-
-.item strong {
-  color: #123c69;
-}
-
-.item p {
-  font-size: 14px;
-  margin-top: 5px;
-}
-
-.item small {
-  display: block;
-  color: #777;
-  margin-top: 8px;
-}
-
-.item button {
-  background: #c62828;
-}
-
-#formules {
-  background: #eaf2fa;
-  padding: 12px;
-  border-radius: 8px;
-}
-
-#formules p {
-  padding: 5px;
-  border-bottom: 1px solid #d5e0eb;
-}
-
-#pin-error {
-  color: #c62828;
-  margin-top: 10px;
-  font-size: 14px;
-}
-
-#pin-message {
-  margin-top: 8px;
-}
-
-@media (max-width: 480px) {
-  main {
-    padding: 8px;
-  }
-
-  section {
-    padding: 14px;
-  }
-
-  header h1 {
-    font-size: 20px;
-  }
-
-  .stats {
-    grid-template-columns: 1fr;
-  }
-
-  .stats div {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px;
-  }
-
-  .stats strong {
-    margin: 0;
-  }
-
-  button {
-    padding: 11px 13px;
-  }
-  }
-
-.vente-ligne{display:grid;grid-template-columns:minmax(0,2fr) minmax(70px,.8fr) minmax(100px,1fr);gap:6px;margin:8px 0}.vente-ligne input{min-width:0;margin-bottom:4px}#vente-total-apercu{background:#e8f8ee;padding:12px;border-radius:8px;margin:10px 0}@media(max-width:480px){.vente-ligne{grid-template-columns:1fr 1fr}.vente-ligne .vente-produit{grid-column:1/-1}}
-
-
-/* Adaptation grands écrans : ordinateur, portable et tablette */
-@media (min-width: 900px) {
-  main {
-    max-width: 1280px;
-    padding: 20px 28px;
-  }
-  header { padding: 28px 24px; }
-  header h1 { font-size: 28px; }
-  header p { font-size: 15px; }
-  nav {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    align-items: center;
-    gap: 8px;
-  }
-  nav button { flex: 0 0 auto; }
-  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stats div { padding: 20px; }
-  .stats span { font-size: 14px; }
-  .stats strong { font-size: 28px; }
-  .item { padding: 18px; }
-  #liste-clients, #liste-dettes, #liste-remboursements,
-  #liste-historique, #rapport-ventes, #mes-demandes {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    align-items: start;
-  }
-  #liste-clients > .item, #liste-dettes > .item,
-  #liste-remboursements > .item, #liste-historique > .item,
-  #rapport-ventes > .item, #mes-demandes > .item {
-    margin: 0;
-    min-width: 0;
-  }
-  form { max-width: 920px; }
-  input, select { max-width: 100%; }
-  button { min-height: 42px; }
-}
-@media (min-width: 1400px) {
-  main { max-width: 1440px; }
-}
-@media (max-width: 899px) {
-  nav { flex-wrap: nowrap; overflow-x: auto; }
-}
-@media (max-width: 640px) {
-  .vente-ligne { grid-template-columns: minmax(0, 1fr) minmax(70px, .8fr); }
-  .vente-ligne .vente-produit { grid-column: 1 / -1; }
-}
-@media print {
-  header, nav, button, #app-install-update { display: none !important; }
-  body { background: #fff; padding: 0; }
-  main { max-width: none; margin: 0; padding: 0; }
-  section { box-shadow: none; border: 0; }
+@media(max-width:360px){.stats{grid-template-columns:1fr}.stats div:first-child{grid-column:auto}}
+@media print{
+ header,nav,button,#app-install-update{display:none!important}
+ body{background:#fff;padding:0}
+ main{max-width:none;margin:0;padding:0}
+ section{box-shadow:none;border:0}
 }
