@@ -1108,6 +1108,13 @@ async function chargerDemandes() {
     if (d.status !== "refuse") return true;
     const dateRefus = dateDepuis(d.dateRefus);
     return !dateRefus || Date.now() - dateRefus.getTime() <= 7 * 86400000;
+  }).sort((a, b) => {
+    const rang = d => d.status === "approuve" ? 0 : d.status === "en_attente" ? 1 : 2;
+    if (rang(a) !== rang(b)) return rang(a) - rang(b);
+    if (a.status === "approuve" && b.status === "approuve") {
+      return dateValeur(a.dateActivationPrevue) - dateValeur(b.dateActivationPrevue);
+    }
+    return dateValeur(a.dateCreation) - dateValeur(b.dateCreation);
   });
 
   $("mes-demandes").innerHTML = demandesVisibles.length
