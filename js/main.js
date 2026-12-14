@@ -944,6 +944,17 @@ async function chargerDemandes() {
 /* 8. NAVIGATION */
 
 function ouvrirPage(cible) {
+  // Verrou de sécurité : aucune rubrique commerçant sans compte Firebase
+  // authentifié (non anonyme) et commerce effectivement chargé.
+  const utilisateur = auth.currentUser;
+  if (!utilisateur || utilisateur.isAnonymous || utilisateur.uid !== uid || !commerce) {
+    document.querySelectorAll("[id^='panel-']").forEach(panel => {
+      panel.hidden = true;
+    });
+    afficherAuth("login", "Connectez-vous ou créez votre compte pour accéder à votre commerce.", true);
+    return;
+  }
+
   if (abonnementBloque && cible !== "abonnement") {
     cible = "abonnement";
   }
@@ -981,6 +992,11 @@ function chargerNavigation() {
 /* 9. CHARGEMENT DES DONNÉES */
 
 async function chargerDonnees() {
+  const utilisateur = auth.currentUser;
+  if (!utilisateur || utilisateur.isAnonymous || utilisateur.uid !== uid || !commerce) {
+    throw new Error("Connexion obligatoire avant de charger les données du commerce.");
+  }
+
   try {
     const [c, d, r] = await Promise.all([
       getDocs(collectionCommerce("clients")),
