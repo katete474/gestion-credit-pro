@@ -546,6 +546,70 @@ async function deconnecterCommerce() {
   }
 }
 
+/* 4 bis. DÉCONNEXION AUTOMATIQUE APRÈS INACTIVITÉ */
+const DELAI_INACTIVITE_MS = 3 * 60 * 1000;
+let derniereActiviteCommercant = Date.now();
+let surveillanceInactiviteInstallee = false;
+let deconnexionInactiviteEnCours = false;
+
+function enregistrerActiviteCommercant() {
+  if (!auth.currentUser || auth.currentUser.isAnonymous || !commerce || !uid) return;
+  derniereActiviteCommercant = Date.now();
+}
+
+async function fermerSessionApresInactivite() {
+  if (deconnexionInactiviteEnCours) return;
+  deconnexionInactiviteEnCours = true;
+
+  try {
+    // Fermer réellement la session Firebase : la prochaine ouverture exigera le PIN.
+    await signOut(auth);
+    uid = null;
+    commerce = null;
+    identifiantCompte = "";
+    clients = [];
+    dettes = [];
+    remboursements = [];
+    demandes = [];
+    abonnementBloque = false;
+    document.querySelectorAll("[id^='panel-']").forEach(panel => {
+      panel.hidden = true;
+    });
+    afficherAuth("login", "Session fermée automatiquement après 3 minutes d'inactivité. Reconnectez-vous avec votre identifiant et votre PIN.");
+  } catch (error) {
+    console.error("Déconnexion automatique impossible :", error);
+    alert("La fermeture automatique a échoué. Veuillez vous déconnecter manuellement.");
+  } finally {
+    deconnexionInactiviteEnCours = false;
+  }
+}
+
+function installerSurveillanceInactivite() {
+  if (surveillanceInactiviteInstallee) return;
+  surveillanceInactiviteInstallee = true;
+
+  ["pointerdown", "keydown", "touchstart", "click", "scroll"].forEach(type => {
+    document.addEventListener(type, enregistrerActiviteCommercant, { passive: true });
+  });
+
+  // Quand l'utilisateur revient dans l'application, vérifier aussi le temps passé en arrière-plan.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    verifierInactiviteCommercant();
+  });
+
+  window.addEventListener("focus", verifierInactiviteCommercant);
+
+  window.setInterval(verifierInactiviteCommercant, 5000);
+}
+
+function verifierInactiviteCommercant() {
+  if (!auth.currentUser || auth.currentUser.isAnonymous || !commerce || !uid) return;
+  if (Date.now() - derniereActiviteCommercant >= DELAI_INACTIVITE_MS) {
+    fermerSessionApresInactivite();
+  }
+}
+
 /* 5. VÉRIFICATION AUTOMATIQUE DE L'ABONNEMENT */
 
 function dateFinAbonnement() {
@@ -755,6 +819,7 @@ async function ouvrirCommerce(identifiant = identifiantCompte) {
     }
 
     $("top-nom").textContent = commerce.nom || "Mon commerce";
+    derniereActiviteCommercant = Date.now();
 
     abonnementBloque = false;
 
@@ -2004,6 +2069,7 @@ async function demarrerApplication() {
     afficherConseilNavigateurIntegre();
     installerGestionPWA();
     connecterEvenements();
+    installerSurveillanceInactivite();
 
     // Attendre que Firebase confirme l'état réel de la session.
     onAuthStateChanged(auth, async utilisateur => {
