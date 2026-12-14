@@ -1147,9 +1147,11 @@ async function chargerDemandes() {
         const actif = statut === "approuve" && dateDepuis(d.dateActivationPrevue) &&
           Date.now() >= dateDepuis(d.dateActivationPrevue).getTime() &&
           dateDepuis(d.dateExpirationPrevue) && Date.now() < dateDepuis(d.dateExpirationPrevue).getTime();
-        const couleur = statut === "refuse" ? "#c62828" : statut === "en_attente" ? "#b7791f" : "#16803c";
+        const couleur = (statut === "refuse" || statut === "annule") ? "#c62828" : statut === "en_attente" ? "#b7791f" : "#16803c";
         const libelle = statut === "en_attente" ? "En attente de validation" :
-          statut === "refuse" ? "Rejeté" : actif ? "Actif" : "Validé — en attente de son tour";
+          statut === "refuse" ? "Rejeté" :
+          statut === "annule" ? "Annulé par l'administrateur" :
+          actif ? "Actif" : "Validé — en attente de son tour";
         return `<details class="fiche-ligne" style="border-left:4px solid ${couleur}">
           <summary class="ligne-resume"><strong>${d.duree} jours — ${montant(d.montant)} FC</strong><span style="color:${couleur};font-weight:bold">${libelle}</span><small>Toucher pour voir le détail ▾</small></summary>
           <div class="fiche-details"><p><strong>Opérateur :</strong> ${escapeHTML(d.operateur)}</p><p><strong>Référence :</strong> ${escapeHTML(d.reference)}</p><p><strong>Statut :</strong> ${escapeHTML(libelle)}</p>
