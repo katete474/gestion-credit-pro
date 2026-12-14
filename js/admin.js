@@ -8,7 +8,7 @@ import {
 
 import {
   getFirestore, collection, doc, getDocs, getDoc,
-  setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp
+  setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
