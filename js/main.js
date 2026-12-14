@@ -1067,6 +1067,18 @@ async function synchroniserFileAbonnements() {
     return;
   }
 
+  // Compatibilité : conserver un ancien abonnement actif déjà enregistré
+  // avant la mise en place de la file cumulative.
+  const ancienneFin = dateDepuis(commerce.finAbonnementTimestamp) ||
+    (() => {
+      const debut = dateDepuis(commerce.debutAbonnementTimestamp);
+      const jours = Number(commerce.dureeAbonnementJours || 0);
+      return debut && jours > 0 ? new Date(debut.getTime() + jours * 86400000) : null;
+    })();
+  if (commerce.statut === "actif" && ancienneFin && maintenant < ancienneFin.getTime()) {
+    return;
+  }
+
   const creation = dateDepuis(commerce.dateCreation);
   const finEssai = creation ? new Date(creation.getTime() + 3 * 86400000) : null;
   if (finEssai && maintenant < finEssai.getTime()) {
