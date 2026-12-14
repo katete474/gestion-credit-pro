@@ -5,7 +5,7 @@
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { initialiserVentes, afficherRapportVentes, obtenirVentesHistorique } from "./ventes.js?v=2";
+import { initialiserVentes, afficherRapportVentes, obtenirVentesHistorique } from "./ventes.js?v=3";
 
 import {
   getAuth,
