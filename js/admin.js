@@ -507,6 +507,96 @@ function afficherStatistiques() {
    ANNULER UN ABONNEMENT
 ========================================= */
 
+async function annulerDemandeAbonnement(uid, demandeId, bouton) {
+  if (!confirm(
+    "Annuler cet abonnement validé ? S'il est actif, le prochain abonnement validé prendra immédiatement le relais. Les données du commerçant seront conservées."
+  )) return;
+
+  bouton.disabled = true;
+  bouton.textContent = "Annulation...";
+  try {
+    const demandesRef = collection(db, "commercants", uid, "demandesAbonnement");
+    const commerceRef = doc(db, "commercants", uid);
+    const demandesSnap = await getDocs(demandesRef);
+    const cible = demandesSnap.docs.find(x => x.id === demandeId);
+    if (!cible || cible.data().status !== "approuve") {
+      throw new Error("Cet abonnement n'est plus dans l'état validé.");
+    }
+
+    const commerceSnap = await getDoc(commerceRef);
+    if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
+    const maintenant = Date.now();
+
+    await updateDoc(cible.ref, {
+      status: "annule",
+      dateAnnulation: serverTimestamp(),
+      annulePar: "administrateur",
+      motifAnnulation: "Abonnement annulé par l'administrateur"
+    });
+
+    const restants = demandesSnap.docs
+      .filter(x => x.id !== demandeId && x.data().status === "approuve")
+      .map(x => ({ id: x.id, ref: x.ref, data: x.data() }))
+      .sort((a, b) => dateValeur(a.data.dateActivationPrevue) - dateValeur(b.data.dateActivationPrevue));
+
+    const abonnementActifConserve = restants.find(x => {
+      const debut = dateValeur(x.data.dateActivationPrevue);
+      const fin = dateValeur(x.data.dateExpirationPrevue);
+      return debut <= maintenant && fin > maintenant;
+    });
+
+    let curseur = abonnementActifConserve
+      ? dateValeur(abonnementActifConserve.data.dateExpirationPrevue)
+      : maintenant;
+
+    const ordonnes = abonnementActifConserve
+      ? [abonnementActifConserve, ...restants.filter(x => x.id !== abonnementActifConserve.id)]
+      : restants;
+
+    for (const element of ordonnes) {
+      const duree = Number(element.data.duree);
+      if (![2, 7, 15, 30, 60].includes(duree)) continue;
+      const debut = new Date(curseur);
+      const fin = new Date(curseur + duree * 86400000);
+      await updateDoc(element.ref, {
+        dateActivationPrevue: Timestamp.fromDate(debut),
+        dateExpirationPrevue: Timestamp.fromDate(fin)
+      });
+      curseur = fin.getTime();
+    }
+
+    if (ordonnees.length) {
+      const premier = ordonnes[0];
+      const debut = new Date(dateValeur(premier.data.dateActivationPrevue));
+      const duree = Number(premier.data.duree);
+      const fin = new Date(debut.getTime() + duree * 86400000);
+      const actifMaintenant = debut.getTime() <= maintenant && fin.getTime() > maintenant;
+      await updateDoc(commerceRef, {
+        statut: actifMaintenant ? "actif" : "expire",
+        demandeAbonnementActiveId: actifMaintenant ? premier.id : null,
+        debutAbonnementTimestamp: actifMaintenant ? Timestamp.fromDate(debut) : null,
+        finAbonnementTimestamp: actifMaintenant ? Timestamp.fromDate(fin) : null,
+        dureeAbonnementJours: actifMaintenant ? duree : null
+      });
+    } else {
+      await updateDoc(commerceRef, {
+        statut: "expire",
+        demandeAbonnementActiveId: null,
+        debutAbonnementTimestamp: null,
+        finAbonnementTimestamp: null,
+        dureeAbonnementJours: null
+      });
+    }
+
+    alert("Abonnement annulé. La file a été recalculée et le prochain abonnement validé prend le relais si disponible.");
+    await chargerCommercants();
+  } catch (error) {
+    alert(expliquerErreur(error));
+    bouton.disabled = false;
+    bouton.textContent = "Annuler cet abonnement";
+  }
+}
+
 async function annulerAbonnement(uid, bouton) {
   if (!confirm(
     "Voulez-vous annuler l'abonnement ? Les données seront conservées."
@@ -840,6 +930,16 @@ async function chargerCommercants() {
             `;
 
             const actions = bloc.querySelector(".actions");
+
+            if (statut === "approuve") {
+              const annuler = document.createElement("button");
+              annuler.textContent = "Annuler cet abonnement validé";
+              annuler.className = "reject";
+              annuler.addEventListener("click", () =>
+                annulerDemandeAbonnement(uid, demandeId, annuler)
+              );
+              actions.appendChild(annuler);
+            }
 
             if (statut === "en_attente") {
               const accepter = document.createElement("button");
