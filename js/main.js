@@ -5,7 +5,7 @@
    ========================================================= */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { initialiserVentes, afficherRapportVentes } from "./ventes.js";
+import { initialiserVentes, afficherRapportVentes, obtenirVentesHistorique } from "./ventes.js";
 
 import {
   getAuth,
@@ -113,6 +113,9 @@ function operationCorrespondRecherche(operation, terme) {
     texteRechercheClient(client),
     operation.produit,
     operation.nom,
+    operation.clientNom,
+    operation.clientTelephone,
+    (operation.produits || []).map(p => p.nom).join(" "),
     operation.motif,
     operation.type,
     operation.montant,
@@ -1612,130 +1615,145 @@ async function enregistrerRemboursement(event) {
 /* 14. HISTORIQUE ET INVENTAIRES */
 
 function obtenirPeriodeHistorique() {
-  const type = $("historique-periode")?.value || "jour";
+  const type = $("historique-periode")?.value || "tout";
   const valeur = $("historique-date")?.value;
   const morceaux = valeur ? valeur.split("-").map(Number) : [];
   const annee = morceaux[0] || new Date().getFullYear();
   const mois = morceaux[1] || new Date().getMonth() + 1;
   const jour = morceaux[2] || new Date().getDate();
   const reference = new Date(annee, mois - 1, jour);
-  let debut, fin, libelle;
+  let debut = 0, fin = Number.MAX_SAFE_INTEGER, libelle = "Toutes les périodes";
 
   if (type === "jour") {
-    debut = new Date(annee, mois - 1, jour);
-    fin = new Date(annee, mois - 1, jour + 1);
-    libelle = "Journalier — " + debut.toLocaleDateString("fr-FR");
+    debut = new Date(annee, mois - 1, jour).getTime();
+    fin = new Date(annee, mois - 1, jour + 1).getTime();
+    libelle = "Journalier — " + new Date(debut).toLocaleDateString("fr-FR");
   } else if (type === "semaine") {
-    debut = new Date(reference);
-    debut.setDate(debut.getDate() - ((debut.getDay() + 6) % 7));
-    debut.setHours(0, 0, 0, 0);
-    fin = new Date(debut);
-    fin.setDate(fin.getDate() + 7);
-    libelle = "Hebdomadaire — du " + debut.toLocaleDateString("fr-FR") +
-      " au " + new Date(fin.getTime() - 1).toLocaleDateString("fr-FR");
+    const d = new Date(reference);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    d.setHours(0, 0, 0, 0);
+    debut = d.getTime();
+    const f = new Date(d); f.setDate(f.getDate() + 7); fin = f.getTime();
+    libelle = "Hebdomadaire — du " + d.toLocaleDateString("fr-FR") +
+      " au " + new Date(fin - 1).toLocaleDateString("fr-FR");
   } else if (type === "mois") {
-    debut = new Date(annee, mois - 1, 1);
-    fin = new Date(annee, mois, 1);
-    libelle = "Mensuel — " + debut.toLocaleDateString("fr-FR", {month:"long", year:"numeric"});
-  } else {
-    debut = new Date(annee, 0, 1);
-    fin = new Date(annee + 1, 0, 1);
+    debut = new Date(annee, mois - 1, 1).getTime();
+    fin = new Date(annee, mois, 1).getTime();
+    libelle = "Mensuel — " + new Date(debut).toLocaleDateString("fr-FR", {month:"long",year:"numeric"});
+  } else if (type === "annee") {
+    debut = new Date(annee, 0, 1).getTime();
+    fin = new Date(annee + 1, 0, 1).getTime();
     libelle = "Annuel — " + annee;
   }
-  return {debut:debut.getTime(), fin:fin.getTime(), libelle};
+  return {debut, fin, libelle};
 }
 
 function operationsHistorique() {
-  return [
+  const operations = [
+    ...clients.map(c => ({
+      type:"Client créé", nom:c.nom, clientNom:c.nom, clientTelephone:c.telephone,
+      montant:0, monnaie:"", date:c.dateCreation, clientId:c.id, solde:null
+    })),
     ...dettes.map(d => ({
-      type:"Dette", nom:d.produit, montant:Number(d.montant || 0),
+      type:"Dette / vente à crédit", nom:d.produit, montant:Number(d.montant || 0),
       monnaie:d.monnaie || "FC", date:d.dateCreation, clientId:d.clientId,
-      solde:Number(d.solde ?? d.montant ?? 0)
+      solde:Number(d.solde ?? d.montant ?? 0), motif:d.motif
     })),
     ...remboursements.map(r => ({
       type:"Remboursement", nom:r.produit, montant:Number(r.montant || 0),
       monnaie:r.monnaie || "FC", date:r.dateCreation, clientId:r.clientId,
       solde:null
+    })),
+    ...(obtenirVentesHistorique() || []).map(v => ({
+      type:"Vente au comptant", nom:(v.produits || []).map(p=>p.nom).join(", "),
+      produits:v.produits || [], clientNom:v.clientNom, clientTelephone:v.clientTelephone,
+      montant:Number(v.montantTotal || 0), monnaie:v.monnaie || "FC",
+      date:v.dateCreation, clientId:v.clientId, solde:null
+    })),
+    ...demandes.map(d => ({
+      type:"Demande d'abonnement", nom:(d.duree || "") + " jours — " + (d.operateur || ""),
+      clientNom:commerce?.nom || "Mon commerce", montant:Number(d.montant || 0),
+      monnaie:"FC", date:d.dateCreation, solde:null,
+      statut:d.status || "en_attente", reference:d.reference
     }))
-  ].sort((a,b) => dateValeur(b.date)-dateValeur(a.date));
+  ];
+  return operations.sort((a,b) => dateValeur(b.date)-dateValeur(a.date));
+}
+
+function filtrerHistorique() {
+  const periode = obtenirPeriodeHistorique();
+  const recherche = $("recherche-historique")?.value || "";
+  return operationsHistorique().filter(o => {
+    const date = dateValeur(o.date);
+    return date >= periode.debut && date < periode.fin &&
+      operationCorrespondRecherche(o, recherche);
+  });
 }
 
 function afficherHistorique() {
   const zone = $("liste-historique");
   if (!zone) return;
   const periode = obtenirPeriodeHistorique();
-  const recherche = $("recherche-historique")?.value || "";
-  const operations = operationsHistorique().filter(o => {
-    const date = dateValeur(o.date);
-    return date >= periode.debut && date < periode.fin &&
-      operationCorrespondRecherche(o, recherche);
-  });
+  const operations = filtrerHistorique();
   const totaux = {};
   operations.forEach(o => {
-    const monnaie = o.monnaie || "FC";
-    if (!totaux[monnaie]) totaux[monnaie] = {dettes:0, remboursements:0};
-    if (o.type === "Dette") totaux[monnaie].dettes += o.montant;
-    else totaux[monnaie].remboursements += o.montant;
+    if (!o.monnaie) return;
+    const monnaie = o.monnaie;
+    if (!totaux[monnaie]) totaux[monnaie] = {dettes:0, remboursements:0, ventes:0, abonnements:0};
+    if (o.type === "Dette / vente à crédit") totaux[monnaie].dettes += o.montant;
+    else if (o.type === "Remboursement") totaux[monnaie].remboursements += o.montant;
+    else if (o.type === "Vente au comptant") totaux[monnaie].ventes += o.montant;
+    else if (o.type === "Demande d'abonnement") totaux[monnaie].abonnements += o.montant;
   });
   const resume = Object.entries(totaux).map(([monnaie,t]) =>
     "<div class='item'><strong>" + escapeHTML(monnaie) +
-    "</strong><p>Total des crédits : " + montant(t.dettes) + " " + escapeHTML(monnaie) +
-    "</p><p>Total remboursé : " + montant(t.remboursements) + " " + escapeHTML(monnaie) +
-    "</p></div>"
+    "</strong><p>Crédits : " + montant(t.dettes) +
+    " | Remboursements : " + montant(t.remboursements) +
+    " | Ventes comptant : " + montant(t.ventes) +
+    " | Demandes abonnement : " + montant(t.abonnements) + "</p></div>"
   ).join("");
   zone.innerHTML = "<h3>" + escapeHTML(periode.libelle) + "</h3>" +
-    "<p>Nombre d'opérations : <strong>" + operations.length + "</strong></p>" +
-    (resume || "<p>Aucun mouvement pour cette période.</p>") +
-    operations.map(o => {
+    "<p>Nombre d'enregistrements : <strong>" + operations.length + "</strong></p>" +
+    (resume || "") +
+    (operations.length ? operations.map(o => {
       const client = clients.find(c => c.id === o.clientId);
       return "<div class='item'><strong>" + escapeHTML(o.type) + " : " +
-        escapeHTML(o.nom || "") + "</strong><p>Client : " +
-        escapeHTML(client?.nom || "Client inconnu") + "</p><p>Montant : " +
-        montant(o.montant) + " " + escapeHTML(o.monnaie) +
-        (o.solde === null ? "" : "</p><p>Solde restant : " + montant(o.solde) +
-        " " + escapeHTML(o.monnaie)) + "</p><small>" +
-        escapeHTML(dateTexte(o.date)) + "</small></div>";
-    }).join("");
+        escapeHTML(o.nom || "") + "</strong>" +
+        "<p>Client : " + escapeHTML(client?.nom || o.clientNom || "Non précisé") + "</p>" +
+        (o.clientTelephone ? "<p>Téléphone : " + escapeHTML(o.clientTelephone) + "</p>" : "") +
+        (o.montant ? "<p>Montant : " + montant(o.montant) + " " + escapeHTML(o.monnaie || "") + "</p>" : "") +
+        (o.solde === null || o.solde === undefined ? "" : "<p>Solde restant : " + montant(o.solde) + " " + escapeHTML(o.monnaie || "") + "</p>") +
+        (o.motif ? "<p>Motif : " + escapeHTML(o.motif) + "</p>" : "") +
+        (o.statut ? "<p>Statut : " + escapeHTML(o.statut) + "</p>" : "") +
+        (o.reference ? "<p>Référence : " + escapeHTML(o.reference) + "</p>" : "") +
+        "<small>" + escapeHTML(dateTexte(o.date)) + "</small></div>";
+    }).join("") : "<p>Aucun enregistrement pour cette période ou cette recherche.</p>");
 }
 
 function imprimerInventaire() {
   const periode = obtenirPeriodeHistorique();
-  const operations = operationsHistorique().filter(o => {
-    const date = dateValeur(o.date);
-    return date >= periode.debut && date < periode.fin;
-  });
-  const totaux = {};
-  operations.forEach(o => {
-    const monnaie = o.monnaie || "FC";
-    if (!totaux[monnaie]) totaux[monnaie] = {dettes:0, remboursements:0};
-    if (o.type === "Dette") totaux[monnaie].dettes += o.montant;
-    else totaux[monnaie].remboursements += o.montant;
-  });
-  const resume = Object.entries(totaux).map(([monnaie,t]) =>
-    "<p><strong>" + escapeHTML(monnaie) + "</strong> — Crédits : " +
-    montant(t.dettes) + " | Remboursements : " + montant(t.remboursements) + "</p>"
-  ).join("");
+  const operations = filtrerHistorique();
   const lignes = operations.map(o => {
     const client = clients.find(c => c.id === o.clientId);
     return "<tr><td>" + escapeHTML(dateTexte(o.date)) + "</td><td>" +
-      escapeHTML(o.type) + "</td><td>" + escapeHTML(client?.nom || "Client inconnu") +
+      escapeHTML(o.type) + "</td><td>" + escapeHTML(client?.nom || o.clientNom || "Non précisé") +
       "</td><td>" + escapeHTML(o.nom || "") + "</td><td>" +
-      montant(o.montant) + " " + escapeHTML(o.monnaie) + "</td><td>" +
-      (o.solde === null ? "—" : montant(o.solde) + " " + escapeHTML(o.monnaie)) +
-      "</td></tr>";
+      (o.montant ? montant(o.montant) + " " + escapeHTML(o.monnaie || "") : "—") +
+      "</td><td>" + (o.solde === null || o.solde === undefined ? "—" :
+      montant(o.solde) + " " + escapeHTML(o.monnaie || "")) + "</td><td>" +
+      escapeHTML(o.statut || "—") + "</td></tr>";
   }).join("");
   const fenetre = window.open("", "_blank");
   if (!fenetre) {
-    alert("Autorisez les fenêtres pop-up pour imprimer l'inventaire.");
+    alert("Autorisez les fenêtres pop-up pour imprimer l'historique.");
     return;
   }
-  fenetre.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Inventaire GESTION CRÉDIT PRO</title><style>body{font-family:Arial;padding:20px;color:#172b45}h1{color:#123c69}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:12px}th{background:#edf2f7}</style></head><body><h1>GESTION CRÉDIT PRO</h1><h2>" +
+  fenetre.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Historique GESTION CRÉDIT PRO</title><style>body{font-family:Arial;padding:20px;color:#172b45}h1{color:#123c69}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:12px}th{background:#edf2f7}</style></head><body><h1>GESTION CRÉDIT PRO</h1><h2>" +
     escapeHTML(periode.libelle) + "</h2><p>Commerce : " +
     escapeHTML(commerce?.nom || "Mon commerce") + "</p><p>Imprimé le : " +
-    new Date().toLocaleString("fr-FR") + "</p>" + (resume || "<p>Aucun mouvement.</p>") +
-    "<p>Nombre d'opérations : " + operations.length +
-    "</p><table><thead><tr><th>Date</th><th>Type</th><th>Client</th><th>Produit</th><th>Montant</th><th>Solde</th></tr></thead><tbody>" +
-    (lignes || "<tr><td colspan='6'>Aucune opération</td></tr>") +
+    new Date().toLocaleString("fr-FR") + "</p><p>Nombre d'enregistrements : " +
+    operations.length + "</p><table><thead><tr><th>Date</th><th>Type</th><th>Client</th><th>Détail</th><th>Montant</th><th>Solde</th><th>Statut</th></tr></thead><tbody>" +
+    (lignes || "<tr><td colspan='7'>Aucun enregistrement</td></tr>") +
     "</tbody></table></body></html>");
   fenetre.document.close();
   fenetre.focus();
