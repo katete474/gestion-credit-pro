@@ -923,6 +923,14 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
       const creation = dateValeur(commerce.dateCreation);
       const finEssai = creation ? creation + 3 * 86400000 : maintenant;
       let finPrecedente = Math.max(maintenant, finEssai);
+      const finAbonnementExistant = dateValeur(commerce.finAbonnementTimestamp);
+      if (finAbonnementExistant > finPrecedente) finPrecedente = finAbonnementExistant;
+      const debutExistant = dateValeur(commerce.debutAbonnementTimestamp);
+      const dureeExistante = Number(commerce.dureeAbonnementJours || 0);
+      if (debutExistant && dureeExistante > 0) {
+        const finCalculee = debutExistant + dureeExistante * 86400000;
+        if (finCalculee > finPrecedente) finPrecedente = finCalculee;
+      }
       demandesSnap.docs.forEach(x => {
         if (x.id === demandeId || x.data().status !== "approuve") return;
         const fin = dateValeur(x.data().dateExpirationPrevue);
