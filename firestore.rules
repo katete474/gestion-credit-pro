@@ -3,9 +3,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Vérifie que l'utilisateur possède une session Firebase valide.
+    // Vérifie que l'utilisateur possède un compte Firebase non anonyme.
+    // Une simple session anonyme ne constitue pas une inscription commerçant.
     function estConnecte() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != "anonymous";
     }
 
     // Compte administrateur officiel de GESTION CRÉDIT PRO.
