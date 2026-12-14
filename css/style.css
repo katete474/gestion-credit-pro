@@ -113,3 +113,17 @@ th{color:var(--navy);background:#f3f6fb}
  main{max-width:none;margin:0;padding:0}
  section{box-shadow:none;border:0}
 }
+
+/* Les listes d'anciens mouvements sont centralisées dans Historique. */
+#panel-remboursements > h3:last-of-type,
+#liste-remboursements,
+#panel-ventes > h3,
+#panel-ventes > label,
+#ventes-periode,
+#ventes-date,
+#btn-imprimer-ventes,
+#rapport-ventes,
+#panel-abonnement > h3:last-of-type,
+#mes-demandes { display:none !important; }
+#panel-historique #liste-historique { margin-top:16px; }
+#panel-historique .item { break-inside:avoid; }
