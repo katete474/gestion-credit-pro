@@ -73,12 +73,36 @@ service cloud.firestore {
         && request.resource.data.dateRappelIdentifiants == request.time
         && request.resource.data.derniereActivite == request.time;
 
-      // Le commerçant ne peut modifier que ces champs de son profil.
+      // Le commerçant peut synchroniser l'abonnement courant uniquement
+      // depuis une demande approuvée et dont la période est réellement ouverte.
+      function demandeValideeEnCours(uid, demandeId) {
+        let demande = get(/databases/$(database)/documents/commercants/$(uid)/demandesAbonnement/$(demandeId)).data;
+        return demande.status == "approuve"
+          && demande.dateActivationPrevue is timestamp
+          && demande.dateExpirationPrevue is timestamp
+          && request.time >= demande.dateActivationPrevue
+          && request.time < demande.dateExpirationPrevue;
+      }
+
+      // Le commerçant ne peut modifier que son identifiant, son activité,
+      // ou les champs du renouvellement actif vérifié ci-dessus.
       allow update: if estAdministrateur()
         || (
           estProprietaire(uid)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(["identifiant", "derniereActivite"])
+        )
+        || (
+          estProprietaire(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              "statut", "demandeAbonnementActiveId",
+              "debutAbonnementTimestamp", "finAbonnementTimestamp",
+              "dureeAbonnementJours"
+            ])
+          && request.resource.data.statut == "actif"
+          && request.resource.data.demandeAbonnementActiveId is string
+          && demandeValideeEnCours(uid, request.resource.data.demandeAbonnementActiveId)
         );
 
       allow delete: if estAdministrateur();
