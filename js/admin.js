@@ -70,6 +70,7 @@ const paymentRef = doc(db, "parametres", "paiements");
 
 let merchantsCache = [];
 let demandesCache = {};
+let filtreDemandesAbonnement = "tous";
 const selectedMerchantUids = new Set();
 
 let deleteSelectedBtn = $("deleteSelectedBtn");
@@ -494,19 +495,43 @@ function afficherDemandesGlobales() {
     else if (s === "annule") compte.annule++;
   });
   if (subscriptionStats) {
-    subscriptionStats.innerHTML =
-      "<div class='stat-card'><span>En attente</span><strong>" + compte.attente + "</strong></div>" +
-      "<div class='stat-card'><span>Validées</span><strong>" + compte.approuve + "</strong></div>" +
-      "<div class='stat-card'><span>Refusées</span><strong>" + compte.refuse + "</strong></div>" +
-      "<div class='stat-card'><span>Annulées</span><strong>" + compte.annule + "</strong></div>";
+    const cartes = [
+      { id: "tous", titre: "Toutes les demandes", nombre: toutes.length },
+      { id: "en_attente", titre: "En attente", nombre: compte.attente },
+      { id: "approuve", titre: "Validées", nombre: compte.approuve },
+      { id: "refuse", titre: "Refusées", nombre: compte.refuse },
+      { id: "annule", titre: "Annulées", nombre: compte.annule }
+    ];
+    subscriptionStats.innerHTML = cartes.map(c =>
+      "<button type='button' class='stat-card subscription-filter-card' data-subscription-filter='" + c.id + "' aria-pressed='" + (filtreDemandesAbonnement === c.id) + "'>" +
+      "<span>" + c.titre + "</span><strong>" + c.nombre + "</strong><small>Toucher pour afficher</small></button>"
+    ).join("");
+    subscriptionStats.querySelectorAll("[data-subscription-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        filtreDemandesAbonnement = btn.dataset.subscriptionFilter || "tous";
+        afficherDemandesGlobales();
+        subscriptionRequestDetails?.classList.add("hidden");
+        document.querySelector(".subscription-table")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
   }
+  const demandesAffichees = filtreDemandesAbonnement === "tous"
+    ? toutes
+    : toutes.filter(x => (x.data.status || "en_attente") === filtreDemandesAbonnement);
+
   if (!toutes.length) {
     subscriptionRequestRows.innerHTML = "<tr><td colspan='6'>Aucune demande d'abonnement enregistrée.</td></tr>";
     if (subscriptionRequestDetails) subscriptionRequestDetails.classList.add("hidden");
     return;
   }
 
-  subscriptionRequestRows.innerHTML = toutes.map((x, i) => {
+  if (!demandesAffichees.length) {
+    subscriptionRequestRows.innerHTML = "<tr><td colspan='6'>Aucune demande dans cette catégorie.</td></tr>";
+    if (subscriptionRequestDetails) subscriptionRequestDetails.classList.add("hidden");
+    return;
+  }
+
+  subscriptionRequestRows.innerHTML = demandesAffichees.map((x, i) => {
     const d = x.data;
     const statut = d.status || "en_attente";
     const libelle = statut === "en_attente" ? "En attente" :
@@ -518,7 +543,7 @@ function afficherDemandesGlobales() {
       statut === "refuse" ? "status-rejected" :
       statut === "annule" ? "status-cancelled" : "";
     return "<tr>" +
-      "<td><strong>" + securiser(x.commerce.nom || "Commerce sans nom") + "</strong><br><small>" + securiser(x.commerce.telephone || "Téléphone non renseigné") + "</small></td>" +
+      "<td><strong>" + securiser(x.commerce.nom || "Commerce sans nom") + "</strong><br><small>" + securiser(x.commerce.telephone || "Téléphone non renseigné") + "</small><br><small>ID : " + securiser(x.commerce.identifiant || "—") + "</small></td>" +
       "<td>" + securiser(d.duree || "—") + " jours</td>" +
       "<td>" + securiser(d.montant || 0) + " FC</td>" +
       "<td class='" + classe + "'>" + securiser(libelle) + "</td>" +
@@ -529,7 +554,7 @@ function afficherDemandesGlobales() {
 
   subscriptionRequestRows.querySelectorAll("[data-view-request]").forEach(btn => {
     btn.addEventListener("click", () => {
-      const x = toutes[Number(btn.dataset.viewRequest)];
+      const x = demandesAffichees[Number(btn.dataset.viewRequest)];
       if (!x || !subscriptionRequestDetails) return;
       const d = x.data;
       const statut = d.status || "en_attente";
