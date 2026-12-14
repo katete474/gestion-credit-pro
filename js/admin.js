@@ -582,8 +582,11 @@ async function annulerDemandeAbonnement(uid, demandeId, bouton) {
         dureeAbonnementJours: Number(actifMaintenant.data.duree)
       });
     } else {
+      const commerceData = (await getDoc(commerceRef)).data() || {};
+      const debutEssai = dateValeur(commerceData.dateCreation);
+      const essaiEncoreValide = debutEssai > 0 && maintenant < debutEssai + 3 * 86400000;
       await updateDoc(commerceRef, {
-        statut: "expire",
+        statut: essaiEncoreValide ? "essai" : "expire",
         demandeAbonnementActiveId: null,
         debutAbonnementTimestamp: null,
         finAbonnementTimestamp: null,
