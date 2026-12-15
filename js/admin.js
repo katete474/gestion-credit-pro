@@ -1043,6 +1043,13 @@ async function chargerCommercants() {
       });
 
       const zoneActions = carte.querySelector(".actions-abonnement");
+      const reparerFile = document.createElement("button");
+      reparerFile.type = "button";
+      reparerFile.textContent = "Réparer la file des abonnements";
+      reparerFile.className = "approve";
+      reparerFile.addEventListener("click", () => recalculerFileAbonnementsAdmin(uid, reparerFile));
+      zoneActions.appendChild(reparerFile);
+
 
       if (etat.abonnementActif || etat.essai) {
         const bouton = document.createElement("button");
@@ -1176,6 +1183,105 @@ async function chargerCommercants() {
 /* =========================================
    VALIDER OU REFUSER UN ABONNEMENT
 ========================================= */
+
+async function recalculerFileAbonnementsAdmin(uid, bouton) {
+  if (!confirm("Recalculer la file des abonnements validés de ce commerçant ? Les clients, dettes, remboursements et paiements ne seront pas touchés.")) return;
+  bouton.disabled = true;
+  bouton.textContent = "Recalcul...";
+  try {
+    const commerceRef = doc(db, "commercants", uid);
+    const [commerceSnap, demandesSnap] = await Promise.all([
+      getDoc(commerceRef),
+      getDocs(collection(db, "commercants", uid, "demandesAbonnement"))
+    ]);
+    if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
+    const commerce = commerceSnap.data();
+    const maintenant = Date.now();
+    const approuves = demandesSnap.docs.map(x => ({id:x.id,...x.data()}))
+      .filter(x => x.status === "approuve");
+
+    const actif = approuves.find(x => {
+      const debut = dateValeur(x.dateActivationPrevue);
+      const fin = dateValeur(x.dateExpirationPrevue);
+      return debut > 0 && fin > debut && maintenant >= debut && maintenant < fin;
+    });
+    const creation = dateValeur(commerce.dateCreation);
+    const finEssai = creation ? creation + 3 * 86400000 : 0;
+    let finAncien = 0;
+    if (!actif && commerce.statut === "actif") {
+      finAncien = dateValeur(commerce.finAbonnementTimestamp || commerce.finAbonnement);
+      const debutAncien = dateValeur(commerce.debutAbonnementTimestamp);
+      const joursAnciens = Number(commerce.dureeAbonnementJours || 0);
+      if (debutAncien && joursAnciens > 0) {
+        finAncien = Math.max(finAncien, debutAncien + joursAnciens * 86400000);
+      }
+    }
+
+    let curseur = actif
+      ? dateValeur(actif.dateExpirationPrevue)
+      : Math.max(maintenant, finEssai, finAncien);
+
+    const suivants = approuves
+      .filter(x => x.id !== (actif?.id || ""))
+      .filter(x => {
+        const fin = dateValeur(x.dateExpirationPrevue);
+        return !fin || fin > maintenant;
+      })
+      .sort((a,b) => {
+        const aa = dateValeur(a.dateValidation) || dateValeur(a.dateCreation) || dateValeur(a.dateActivationPrevue);
+        const bb = dateValeur(b.dateValidation) || dateValeur(b.dateCreation) || dateValeur(b.dateActivationPrevue);
+        return aa - bb || a.id.localeCompare(b.id);
+      });
+
+    const lot = writeBatch(db);
+    let nombre = 0;
+    for (const x of suivants) {
+      const jours = Number(x.duree);
+      if (![2,7,15,30,60].includes(jours)) continue;
+      const debut = new Date(curseur);
+      const fin = new Date(curseur + jours * 86400000);
+      lot.update(doc(db, "commercants", uid, "demandesAbonnement", x.id), {
+        dateActivationPrevue: Timestamp.fromDate(debut),
+        dateExpirationPrevue: Timestamp.fromDate(fin)
+      });
+      curseur = fin.getTime();
+      nombre++;
+    }
+    await lot.commit();
+
+    if (actif) {
+      const debut = dateValeur(actif.dateActivationPrevue);
+      const fin = dateValeur(actif.dateExpirationPrevue);
+      await updateDoc(commerceRef, {
+        statut: "actif",
+        demandeAbonnementActiveId: actif.id,
+        debutAbonnementTimestamp: Timestamp.fromDate(new Date(debut)),
+        finAbonnementTimestamp: Timestamp.fromDate(new Date(fin)),
+        dureeAbonnementJours: Number(actif.duree)
+      });
+    } else if (!finAncien && curseur > maintenant && Math.max(maintenant, finEssai) <= maintenant && suivants.length) {
+      const premier = suivants[0];
+      const debut = Math.max(maintenant, finEssai);
+      const fin = debut + Number(premier.duree) * 86400000;
+      if (debut <= maintenant && fin > maintenant) {
+        await updateDoc(commerceRef, {
+          statut: "actif",
+          demandeAbonnementActiveId: premier.id,
+          debutAbonnementTimestamp: Timestamp.fromDate(new Date(debut)),
+          finAbonnementTimestamp: Timestamp.fromDate(new Date(fin)),
+          dureeAbonnementJours: Number(premier.duree)
+        });
+      }
+    }
+
+    alert("File recalculée : " + nombre + " abonnement(s) approuvé(s) programmé(s). Les demandes refusées et annulées ont été ignorées.");
+    await chargerCommercants();
+  } catch (error) {
+    alert(expliquerErreur(error));
+    bouton.disabled = false;
+    bouton.textContent = "Réparer la file des abonnements";
+  }
+}
 
 async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   const action = accepter ? "valider" : "refuser";
