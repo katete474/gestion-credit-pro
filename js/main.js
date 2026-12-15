@@ -1118,33 +1118,78 @@ async function synchroniserFileAbonnements() {
 function actualiserResumeAbonnements() {
   const zone = $("top-abonnements-liste");
   if (!zone || !commerce) return;
+
+  const maintenant = Date.now();
+  const delaiHistorique = 4 * 86400000;
   const lignes = [];
   const finEssai = dateFinAbonnement();
-  if (commerce.statut === "essai" && finEssai) {
-    const jours = Math.max(0, Math.ceil((finEssai.getTime() - Date.now()) / 86400000));
+
+  if (commerce.statut === "essai" && finEssai && maintenant < finEssai.getTime()) {
+    const jours = Math.max(0, Math.ceil((finEssai.getTime() - maintenant) / 86400000));
     lignes.push({ texte: "Essai gratuit : " + jours + " jour(s) restant(s)", couleur: "#16803c" });
   }
-  const visibles = demandes.filter(d => {
-    if (d.status !== "refuse") return true;
-    const refus = dateDepuis(d.dateRefus);
-    return !refus || Date.now() - refus.getTime() <= 7 * 86400000;
-  }).sort((a,b) => dateValeur(a.dateActivationPrevue || a.dateCreation) - dateValeur(b.dateActivationPrevue || b.dateCreation));
-  visibles.forEach(d => {
-    const debut = dateDepuis(d.dateActivationPrevue);
-    const fin = dateDepuis(d.dateExpirationPrevue);
-    const actif = d.status === "approuve" && debut && fin && Date.now() >= debut.getTime() && Date.now() < fin.getTime();
-    const statut = d.status === "en_attente" ? "En attente de validation" :
-      d.status === "refuse" ? "Refusé" :
-      d.status === "annule" ? "Annulé" :
-      actif ? "Actif" : "Validé — en attente";
-    const couleur = d.status === "refuse" || d.status === "annule" ? "#c62828" :
-      d.status === "en_attente" ? "#9a6500" : "#16803c";
-    const periode = debut && fin ? " · " + debut.toLocaleDateString("fr-FR") + " au " + fin.toLocaleDateString("fr-FR") : "";
-    lignes.push({ texte: "Abonnement " + Number(d.duree || 0) + " j : " + statut + periode, couleur });
-  });
+
+  demandes
+    .map(d => {
+      const debut = dateDepuis(d.dateActivationPrevue);
+      const fin = dateDepuis(d.dateExpirationPrevue);
+      const refus = dateDepuis(d.dateRefus);
+      const annulation = dateDepuis(d.dateAnnulation || d.dateValidation);
+      const estApprouve = d.status === "approuve";
+      const estActif = estApprouve && debut && fin &&
+        maintenant >= debut.getTime() && maintenant < fin.getTime();
+      const estProgramme = estApprouve && fin && maintenant < fin.getTime() &&
+        debut && maintenant < debut.getTime();
+      const estExpire = estApprouve && fin && maintenant >= fin.getTime();
+      const dateFinAffichage = estExpire ? fin :
+        d.status === "refuse" ? (refus || dateDepuis(d.dateCreation)) :
+        d.status === "annule" ? (annulation || dateDepuis(d.dateCreation)) : null;
+      const estHistoriqueRecent = dateFinAffichage &&
+        maintenant - dateFinAffichage.getTime() <= delaiHistorique;
+      return { d, debut, fin, estActif, estProgramme, estExpire, dateFinAffichage, estHistoriqueRecent };
+    })
+    .filter(x =>
+      x.d.status === "en_attente" ||
+      x.estActif ||
+      x.estProgramme ||
+      (x.estExpire && x.estHistoriqueRecent) ||
+      ((x.d.status === "refuse" || x.d.status === "annule") && x.estHistoriqueRecent)
+    )
+    .sort((a,b) => dateValeur(a.debut || a.d.dateCreation) - dateValeur(b.debut || b.d.dateCreation))
+    .forEach(x => {
+      const d = x.d;
+      let statut = "En attente de validation";
+      let couleur = "#9a6500";
+
+      if (x.estActif) {
+        statut = "Actif";
+        couleur = "#16803c";
+      } else if (x.estProgramme) {
+        statut = "Validé — activation après l'abonnement actuel";
+        couleur = "#16803c";
+      } else if (x.estExpire) {
+        statut = "Expiré";
+        couleur = "#c62828";
+      } else if (d.status === "refuse") {
+        statut = "Refusé";
+        couleur = "#c62828";
+      } else if (d.status === "annule") {
+        statut = "Annulé";
+        couleur = "#c62828";
+      }
+
+      const periode = x.debut && x.fin
+        ? " · " + x.debut.toLocaleDateString("fr-FR") + " au " + x.fin.toLocaleDateString("fr-FR")
+        : "";
+      lignes.push({
+        texte: "Abonnement " + Number(d.duree || 0) + " j : " + statut + periode,
+        couleur
+      });
+    });
+
   zone.innerHTML = lignes.length
     ? lignes.map(x => '<div class="top-abonnement-ligne" style="color:' + x.couleur + '">' + escapeHTML(x.texte) + '</div>').join("")
-    : '<div class="top-abonnement-ligne">Aucun abonnement demandé</div>';
+    : '<div class="top-abonnement-ligne">Aucun abonnement actif ou en attente</div>';
 }
 
 async function chargerDemandes() {
