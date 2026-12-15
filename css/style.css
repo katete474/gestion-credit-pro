@@ -35,6 +35,8 @@ form{margin-top:15px}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(110deg,#edf4ff,#f7faff);border:1px solid #dce8f8;padding:16px 18px;border-radius:15px;margin-bottom:14px}
 #top-nom{color:var(--navy);font-size:19px;font-weight:800}
 #top-abonnement{font-size:12px;color:var(--green);font-weight:700;margin-top:3px}
+#top-abonnements-liste{display:flex;flex-direction:column;gap:2px;margin-top:4px;max-width:100%}
+.top-abonnement-ligne{font-size:11px;line-height:1.35;font-weight:750;overflow-wrap:anywhere}
 #btn-lock{background:#eaf0f7;color:#31445f;box-shadow:none;border:1px solid #dce4ef}
 nav{display:flex;gap:8px;overflow-x:auto;padding:7px 2px 14px;margin:0 0 14px;scrollbar-width:thin}
 nav button{flex:0 0 auto;white-space:nowrap;background:#edf2f9;color:#38516f;box-shadow:none;border:1px solid #e3eaf3;padding:11px 15px}
