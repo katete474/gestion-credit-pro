@@ -1114,6 +1114,39 @@ async function synchroniserFileAbonnements() {
   commerce.statut = "expire";
 }
 
+
+function actualiserResumeAbonnements() {
+  const zone = $("top-abonnements-liste");
+  if (!zone || !commerce) return;
+  const lignes = [];
+  const finEssai = dateFinAbonnement();
+  if (commerce.statut === "essai" && finEssai) {
+    const jours = Math.max(0, Math.ceil((finEssai.getTime() - Date.now()) / 86400000));
+    lignes.push({ texte: "Essai gratuit : " + jours + " jour(s) restant(s)", couleur: "#16803c" });
+  }
+  const visibles = demandes.filter(d => {
+    if (d.status !== "refuse") return true;
+    const refus = dateDepuis(d.dateRefus);
+    return !refus || Date.now() - refus.getTime() <= 7 * 86400000;
+  }).sort((a,b) => dateValeur(a.dateActivationPrevue || a.dateCreation) - dateValeur(b.dateActivationPrevue || b.dateCreation));
+  visibles.forEach(d => {
+    const debut = dateDepuis(d.dateActivationPrevue);
+    const fin = dateDepuis(d.dateExpirationPrevue);
+    const actif = d.status === "approuve" && debut && fin && Date.now() >= debut.getTime() && Date.now() < fin.getTime();
+    const statut = d.status === "en_attente" ? "En attente de validation" :
+      d.status === "refuse" ? "Refusé" :
+      d.status === "annule" ? "Annulé" :
+      actif ? "Actif" : "Validé — en attente";
+    const couleur = d.status === "refuse" || d.status === "annule" ? "#c62828" :
+      d.status === "en_attente" ? "#9a6500" : "#16803c";
+    const periode = debut && fin ? " · " + debut.toLocaleDateString("fr-FR") + " au " + fin.toLocaleDateString("fr-FR") : "";
+    lignes.push({ texte: "Abonnement " + Number(d.duree || 0) + " j : " + statut + periode, couleur });
+  });
+  zone.innerHTML = lignes.length
+    ? lignes.map(x => '<div class="top-abonnement-ligne" style="color:' + x.couleur + '">' + escapeHTML(x.texte) + '</div>').join("")
+    : '<div class="top-abonnement-ligne">Aucun abonnement demandé</div>';
+}
+
 async function chargerDemandes() {
   const resultat = await getDocs(
     collectionCommerce("demandesAbonnement")
@@ -1140,6 +1173,8 @@ async function chargerDemandes() {
     }
     return dateValeur(a.dateCreation) - dateValeur(b.dateCreation);
   });
+
+  actualiserResumeAbonnements();
 
   $("mes-demandes").innerHTML = demandesVisibles.length
     ? demandesVisibles.map(d => {
