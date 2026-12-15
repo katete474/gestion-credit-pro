@@ -1184,54 +1184,139 @@ async function traiterDemande(uid, demandeId, demande, accepter, bouton) {
   try {
     const commerceRef = doc(db, "commercants", uid);
     const demandeRef = doc(db, "commercants", uid, "demandesAbonnement", demandeId);
-    if (accepter) {
-      const duree = Number(demande.duree);
-      if (![2, 7, 15, 30, 60].includes(duree)) throw new Error("Durée de demande invalide.");
-      const [commerceSnap, demandesSnap] = await Promise.all([
-        getDoc(commerceRef),
-        getDocs(collection(db, "commercants", uid, "demandesAbonnement"))
-      ]);
-      if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
-      const commerce = commerceSnap.data();
-      const maintenant = Date.now();
-      const creation = dateValeur(commerce.dateCreation);
-      const finEssai = creation ? creation + 3 * 86400000 : maintenant;
-      let finPrecedente = Math.max(maintenant, finEssai);
-      const finAbonnementExistant = dateValeur(commerce.finAbonnementTimestamp);
-      if (finAbonnementExistant > finPrecedente) finPrecedente = finAbonnementExistant;
-      const debutExistant = dateValeur(commerce.debutAbonnementTimestamp);
-      const dureeExistante = Number(commerce.dureeAbonnementJours || 0);
-      if (debutExistant && dureeExistante > 0) {
-        const finCalculee = debutExistant + dureeExistante * 86400000;
-        if (finCalculee > finPrecedente) finPrecedente = finCalculee;
-      }
-      demandesSnap.docs.forEach(x => {
-        if (x.id === demandeId || x.data().status !== "approuve") return;
-        const fin = dateValeur(x.data().dateExpirationPrevue);
-        if (fin > finPrecedente) finPrecedente = fin;
-      });
-      const debut = new Date(finPrecedente);
-      const fin = new Date(debut.getTime() + duree * 86400000);
+
+    if (!accepter) {
       await updateDoc(demandeRef, {
-        status: "approuve",
-        dateValidation: serverTimestamp(),
-        dateActivationPrevue: Timestamp.fromDate(debut),
-        dateExpirationPrevue: Timestamp.fromDate(fin)
+        status: "refuse",
+        dateRefus: serverTimestamp()
       });
-      if (debut.getTime() <= maintenant) {
-        await updateDoc(commerceRef, {
-          statut: "actif",
-          demandeAbonnementActiveId: demandeId,
-          debutAbonnementTimestamp: Timestamp.fromDate(debut),
-          finAbonnementTimestamp: Timestamp.fromDate(fin),
-          dureeAbonnementJours: duree
+      alert("Demande refusée. Elle restera visible 7 jours chez le commerçant et sera ignorée dans la file des abonnements.");
+      await chargerCommercants();
+      return;
+    }
+
+    const dureeNouvelle = Number(demande.duree);
+    if (![2, 7, 15, 30, 60].includes(dureeNouvelle)) {
+      throw new Error("Durée de demande invalide.");
+    }
+
+    // La validation du paiement déclenche le calcul réel de la file.
+    await updateDoc(demandeRef, {
+      status: "approuve",
+      dateValidation: serverTimestamp()
+    });
+
+    const [commerceSnap, demandesSnap] = await Promise.all([
+      getDoc(commerceRef),
+      getDocs(collection(db, "commercants", uid, "demandesAbonnement"))
+    ]);
+    if (!commerceSnap.exists()) throw new Error("Dossier commerçant introuvable.");
+
+    const commerce = commerceSnap.data();
+    const maintenant = Date.now();
+    const creation = dateValeur(commerce.dateCreation);
+    const finEssai = creation ? creation + 3 * 86400000 : 0;
+
+    const approuves = demandesSnap.docs
+      .map(x => ({ id: x.id, ...x.data() }))
+      .filter(x => x.status === "approuve");
+
+    // Conserver la période déjà en cours si elle provient d'un abonnement validé.
+    const abonnementActif = approuves.find(x => {
+      const debut = dateValeur(x.dateActivationPrevue);
+      const fin = dateValeur(x.dateExpirationPrevue);
+      return debut > 0 && fin > debut && maintenant >= debut && maintenant < fin;
+    });
+
+    const finActiveValidee = abonnementActif
+      ? dateValeur(abonnementActif.dateExpirationPrevue)
+      : 0;
+
+    // Compatibilité avec les anciens abonnements actifs qui ne sont pas
+    // encore représentés dans la sous-collection des demandes.
+    let finAncienAbonnement = 0;
+    if (!abonnementActif && commerce.statut === "actif") {
+      finAncienAbonnement = dateValeur(commerce.finAbonnementTimestamp || commerce.finAbonnement);
+      const debutAncien = dateValeur(commerce.debutAbonnementTimestamp);
+      const joursAnciens = Number(commerce.dureeAbonnementJours || 0);
+      if (debutAncien && joursAnciens > 0) {
+        finAncienAbonnement = Math.max(finAncienAbonnement, debutAncien + joursAnciens * 86400000);
+      }
+    }
+
+    let curseur = abonnementActif
+      ? finActiveValidee
+      : Math.max(maintenant, finEssai, finAncienAbonnement);
+
+    // Les demandes refusées/annulées et les périodes déjà expirées ne
+    // consomment jamais de place. Les demandes approuvées futures restent.
+    const aProgrammer = approuves
+      .filter(x => x.id !== (abonnementActif?.id || "") )
+      .filter(x => {
+        const fin = dateValeur(x.dateExpirationPrevue);
+        return !fin || fin > maintenant;
+      })
+      .sort((a, b) => {
+        const ordreA = dateValeur(a.dateValidation) || dateValeur(a.dateCreation) || dateValeur(a.dateActivationPrevue);
+        const ordreB = dateValeur(b.dateValidation) || dateValeur(b.dateCreation) || dateValeur(b.dateActivationPrevue);
+        return ordreA - ordreB || a.id.localeCompare(b.id);
+      });
+
+    const lot = writeBatch(db);
+    for (const element of aProgrammer) {
+      const jours = Number(element.duree);
+      if (![2, 7, 15, 30, 60].includes(jours)) continue;
+      const debut = new Date(curseur);
+      const fin = new Date(curseur + jours * 86400000);
+      const ancienDebut = dateValeur(element.dateActivationPrevue);
+      const ancienneFin = dateValeur(element.dateExpirationPrevue);
+      if (Math.abs(ancienDebut - debut.getTime()) > 1000 ||
+          Math.abs(ancienneFin - fin.getTime()) > 1000) {
+        lot.update(doc(db, "commercants", uid, "demandesAbonnement", element.id), {
+          dateActivationPrevue: Timestamp.fromDate(debut),
+          dateExpirationPrevue: Timestamp.fromDate(fin)
         });
       }
-      alert("Paiement validé. Cet abonnement est ajouté à la file et commencera le " + debut.toLocaleString("fr-FR") + ". Il ne remplacera aucun abonnement précédent.");
-    } else {
-      await updateDoc(demandeRef, { status: "refuse", dateRefus: serverTimestamp() });
-      alert("Demande refusée. Elle restera visible 7 jours chez le commerçant et ne bloquera jamais les abonnements validés suivants.");
+      curseur = fin.getTime();
     }
+    await lot.commit();
+
+    if (abonnementActif) {
+      const debut = dateValeur(abonnementActif.dateActivationPrevue);
+      const fin = dateValeur(abonnementActif.dateExpirationPrevue);
+      await updateDoc(commerceRef, {
+        statut: "actif",
+        demandeAbonnementActiveId: abonnementActif.id,
+        debutAbonnementTimestamp: Timestamp.fromDate(new Date(debut)),
+        finAbonnementTimestamp: Timestamp.fromDate(new Date(fin)),
+        dureeAbonnementJours: Number(abonnementActif.duree)
+      });
+    } else if (curseur > maintenant && Math.max(maintenant, finEssai, finAncienAbonnement) <= maintenant) {
+      // Cas d'un nouveau commerçant sans période active : le premier achat
+      // validé commence immédiatement.
+      const premier = aProgrammer[0];
+      if (premier) {
+        const debut = dateValeur(premier.dateActivationPrevue) || maintenant;
+        const fin = dateValeur(premier.dateExpirationPrevue) || debut + Number(premier.duree) * 86400000;
+        if (debut <= maintenant && fin > maintenant) {
+          await updateDoc(commerceRef, {
+            statut: "actif",
+            demandeAbonnementActiveId: premier.id,
+            debutAbonnementTimestamp: Timestamp.fromDate(new Date(debut)),
+            finAbonnementTimestamp: Timestamp.fromDate(new Date(fin)),
+            dureeAbonnementJours: Number(premier.duree)
+          });
+        }
+      }
+    }
+
+    const debutNouvelle = dateValeur(
+      (await getDoc(demandeRef)).data()?.dateActivationPrevue
+    );
+    const dateDebutTexte = debutNouvelle
+      ? new Date(debutNouvelle).toLocaleString("fr-FR")
+      : "après les périodes déjà validées";
+    alert("Paiement validé. La file complète des abonnements approuvés a été recalculée. Cet abonnement commencera le " + dateDebutTexte + ". Les abonnements refusés ou annulés sont ignorés.");
     await chargerCommercants();
   } catch (error) {
     alert(expliquerErreur(error));
