@@ -150,3 +150,10 @@ th{color:var(--navy);background:#f3f6fb}
 #panel-remboursements>h3:last-of-type,#panel-abonnement>h3:last-of-type{display:block!important}
 #panel-ventes>h3,#panel-ventes>label,#ventes-periode,#ventes-date,#btn-imprimer-ventes,#rapport-ventes{display:block!important}
 @media(min-width:900px){#liste-clients,#liste-dettes,#liste-remboursements,#mes-demandes{display:block!important}}
+
+/* Mascotte fixe GESTION CRÉDIT PRO : décorative, légère et non bloquante. */
+.gcp-mascotte{position:fixed;right:9px;bottom:10px;z-index:40;width:66px;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;opacity:.94;filter:drop-shadow(0 2px 5px #102b5526)}
+.gcp-mascotte svg{display:block;width:62px;height:78px;overflow:visible}
+.gcp-mascotte span{display:block;max-width:76px;padding:2px 5px;border-radius:8px;background:#082b67;color:#fff;font:700 8px/1.2 Arial,sans-serif;text-align:center;white-space:nowrap}
+@media(max-width:420px){.gcp-mascotte{right:5px;bottom:6px;width:51px;opacity:.82}.gcp-mascotte svg{width:49px;height:63px}.gcp-mascotte span{font-size:7px;max-width:58px}}
+@media print{.gcp-mascotte{display:none!important}}
