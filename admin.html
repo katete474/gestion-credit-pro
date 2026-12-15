@@ -171,9 +171,10 @@
       }
       .filters { grid-template-columns: 1fr; }
     }
-    /* Portrait d'Albert en filigrane dans l'administration. */
-    body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.82),rgba(255,255,255,.82)),url("assets/photo-fond-albert.svg");background-repeat:no-repeat;background-position:center center;background-size:cover}
-    section{background:rgba(255,255,255,.91)}
+    /* Portrait personnel visible sur toutes les vues administrateur. */
+    body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)),url("assets/photo-fond-albert.svg");background-repeat:no-repeat;background-position:center center;background-size:cover}
+    .container{background:rgba(255,255,255,.72)!important}
+    section{background:rgba(255,255,255,.70)!important}
     @media print{body::before{display:none!important}}
   </style>
 </head>
