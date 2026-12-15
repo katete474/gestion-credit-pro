@@ -153,8 +153,8 @@ th{color:var(--navy);background:#f3f6fb}
 
 
 
-/* Photo personnelle en filigrane sur toutes les rubriques commerçant. */
+/* Portrait personnel bien visible en arrière-plan, sans intercepter les clics. */
 body{position:relative;isolation:isolate;background:transparent}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.84),rgba(255,255,255,.84)),url("../assets/photo-fond-albert.svg");background-repeat:no-repeat;background-position:center center;background-size:cover}
-main>section{background:rgba(255,255,255,.91)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)),url("../assets/photo-fond-albert.svg");background-repeat:no-repeat;background-position:center center;background-size:cover}
+main>section{background:rgba(255,255,255,.70)}
 @media print{body::before{display:none!important}}
