@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://katete474.github.io/gestion-credit-pro/sitemap.xml
